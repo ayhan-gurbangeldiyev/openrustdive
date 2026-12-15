@@ -55,4 +55,4 @@ Only Apple Silicon macOS is active. Keep the existing Rust core. Prioritize nati
 
 ## Mission 002 · isolated read-only experiment
 
-The [macOS AX lab](architecture/macos-ax-lab.md) builds two separate Rust executables. The AppKit helper owns all UI. The observer owns signature and process checks, bounded AX reads and timing. It has no action adapter or connection to the desktop planner. The desktop fixture described above remains unchanged. Live AX validation awaits an explicit macOS Accessibility grant.
+The [macOS AX lab](architecture/macos-ax-lab.md) builds two separate Rust executables. The AppKit helper owns all UI. The observer owns signature and process checks, bounded AX reads and timing. It has no action adapter or connection to the desktop planner. The desktop fixture described above remains unchanged. Mission 002F verified live, read-only AX on the signed helper. Anonymous siblings cannot supply values. A unique per-launch identifier is mandatory. In lifecycle mode a second owned helper takes focus. Loss of foreground, target replacement or termination invalidates the observation session.

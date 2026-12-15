@@ -49,3 +49,23 @@ Local HTTP only, no WAN, four CPU threads, sequential requests, identical READY 
 ## Next instruments and provisional goals
 
 Record monotonic stage offsets and outcome codes only. Keep cold and warm series separate, report successes over attempts, disclose hardware, network and model, and calculate cost from dated input/output rates or report unknown. Measure capture and preprocessing separately (combined p50 ≤50 ms), transport setup and RTT, first token (p50 ≤500 ms), first complete schema-valid proposal, first validated action (p50 ≤1,000 ms), external dispatch (p50 ≤100 ms), rendered feedback, end-to-end verified completion, first audible sample (p50 ≤800 ms), physical stop through release (p95 ≤100 ms). These targets remain unverified. Add overload, revocation and dropped-frame counts before comparisons.
+
+## Mission 002F
+
+Real cross-process, read-only AX against the owned sample on Apple M2 Pro, macOS 27.2.1 arm64, Rust 1.100.1 release. [Build and protocol](architecture/macos-ax-lab.md). Tested code 2f1e423. Measured on 2026-12-15. Independent smoke read 25.805 ms. The first contact in a separate process can take longer than repeated observations.
+
+| Stage, microseconds | Cold p50 | Cold p95 | Warm p50 | Warm p95 |
+|---|---:|---:|---:|---:|
+| Child identity lookup |2.583|4.875|2.500|3.792|
+| AX reference creation or reuse |0.333|0.584|0.042|0.083|
+| Discovery |297.667|529.375|298.250|361.167|
+| AXValue comparison |19.958|35.666|20.375|24.500|
+| Validation and repeated checks |3206.501|5452.293|3076.501|3561.250|
+| Initial trust check per observation |0.750|1.167|0.666|0.791|
+| **Complete** |**3566.375**|**6038.500**|**3400.792**|**3883.041**|
+
+40/40 fresh AX references and 200/200 retained-reference observations succeeded with zero failures. Cold refers to AX reference lifetime within a single helper process. One warm priming read excluded. Startup through helper verification 138.389 ms and process-first trust query 13.919 ms excluded from per-sample latency. The validation bucket includes live code checks, repeated discovery, role, permission and foreground checks. Per-stage quantiles are not additive.
+
+The complete benchmark command took 1.637171 seconds including startup, settling and teardown. Observer CPU 0.446820 s (27.29%), peak RSS 15,958,016 bytes. Helper CPU 0.285134 s (17.42%), peak RSS 85,753,856 bytes. These are burst measurements, not idle estimates. No claim about unrelated applications, external action dispatch or physical emergency stop.
+
+43/43 local Rust tests passed including two new candidate-selection regressions. Native smoke, focus loss, helper termination and stale-session rejection passed separately. Live secure-field, PID reuse and timeout faults were not induced. Those checks use deterministic test inputs. Real permission denial was observed before activation. Revocation during an active read remains unverified.
