@@ -82,6 +82,16 @@ async function check() {
                     await page.click("nav a");
                     assert.equal(page.url(), base + "#features");
                 }
+                await page.emulateMedia({ reducedMotion: "reduce" });
+                for (const mode of ["api", "voice", "local"]) {
+                    const button = page.locator('[aria-controls="' + mode + '-path"]');
+                    await button.press("Enter");
+                    assert.equal(await button.getAttribute("aria-pressed"), "true");
+                    assert.equal(await page.locator(".paths > div:visible").count(), 1);
+                    assert(await page.locator("#" + mode + "-path").isVisible());
+                }
+                assert.equal(await page.locator(".invitation").evaluate(
+                    el => el.getAnimations({ subtree: true }).length), 0);
                 await page.click("#theme");
                 assert.equal(
                     await page.getAttribute("#theme", "aria-pressed"),

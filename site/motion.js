@@ -23,7 +23,26 @@ document.querySelector("#watch").onclick=e=>{
 document.querySelector("#close-film").onclick=()=>film.close();
 film.onclose=()=>{video.pause();sync()};
 const buttons = [...document.querySelectorAll(".choices button")];
+const demo = document.querySelector(".model-demo");
+const preview = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && !reduce.matches) {
+        demo.classList.add("playing");
+    } else {
+        demo.classList.remove("playing");
+    }
+}, {threshold: 0.4});
+preview.observe(demo);
+
 function choose(selected){
+ const mode = selected.getAttribute("aria-controls").split("-")[0];
+ if (demo.dataset.mode !== mode && !reduce.matches) {
+    const lens = demo.querySelector(".lens");
+    lens.getAnimations().forEach(animation => animation.cancel());
+    lens.animate([{transform: "translateY(5px) scale(.97)", opacity: .65},
+                  {transform: "translateY(0) scale(1)", opacity: 1}],
+                 {duration: 240, easing: "ease-out"});
+ }
+ demo.dataset.mode = mode;
  buttons.forEach(btn=>{
  const active=btn===selected;
  btn.setAttribute("aria-pressed",active);
