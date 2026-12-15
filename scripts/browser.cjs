@@ -55,6 +55,15 @@ async function check() {
                         img.src = src;
                         await img.decode();
                     }
+                    // Exercise below-fold artwork before checking intrinsic dimensions.
+                    for (const image of document.images) {
+                        if (image.loading === "lazy") image.scrollIntoView({ behavior: "instant" });
+                        await image.decode();
+                    }
+                    window.scrollTo({ top: 0, behavior: "instant" });
+                    if (document.querySelectorAll(".provider").length !== 4 ||
+                        !document.querySelector("#download button:disabled"))
+                        throw Error("Missing planned integrations or download status");
                     if (
                         document.documentElement.scrollWidth > innerWidth ||
                         [...document.images].some((i) => !i.naturalWidth)
