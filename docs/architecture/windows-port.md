@@ -1,6 +1,8 @@
+> Archived research. Outside the active development and release cycle. Reconsider only after a successful macOS release.
+
 # Windows feasibility | research only
 
-Build a Rust Windows adapter after the macOS stop and permission contract stabilizes. The current Windows runner checks portability of core and the CLI. It has no Windows desktop implementation.
+The current Windows runner checks portability of core and the CLI. It has no Windows desktop implementation.
 
 | Boundary | Proposed binding and failure behavior |
 |---|---|

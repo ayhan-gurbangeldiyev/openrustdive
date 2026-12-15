@@ -25,3 +25,11 @@ Keep the test window focused. The smoke test drives only owned controls and exit
 The script creates a fresh target/preview.* folder with an ad-hoc signed .app and ZIP. This is a developer artifact without Developer ID or notarization. Build locally if blocked. Never weaken Gatekeeper. Quit and discard that folder to remove the preview. No background service is installed.
 
 Known limits include in-process accessibility only, no global shortcut, external input, microphone, screen sharing, cloud account or interactive model. The isolated [optional test](BENCHMARKS.md) sends only synthetic text. Public distribution requires independent review, permission and stop tests, compatibility coverage, notices review, Developer ID, hardened runtime, notarization, stapling, clean-machine validation and a separate release decision.
+
+## Reproducing Mission 001F
+
+The development host used temporary CARGO_HOME and RUSTUP_HOME directories. A fresh shell may have no cargo executable. Install rustup in your own environment, unset any RUSTUP_TOOLCHAIN override, and confirm rustup show active-toolchain reports 1.100.1 from the repository root. A floating stable install can mask a missing pin. For dependency checks run `cargo install --locked cargo-audit@0.23.0 cargo-deny@0.22.3`, then `cargo audit` and `cargo deny check`. Registry and advisory downloads need network access.
+
+The packaging script sets MACOSX_DEPLOYMENT_TARGET to 14.0 and checks Mach-O minos against Info.plist. Xcode tools, SDK, icon conversion, ad-hoc signatures and archive timestamps may change the ZIP hash. This procedure reproduces functionality without promising byte-identical archives. Only macOS 27.2.1 was tested.
+
+If an action may have occurred, use Inspect task, read the current state and choose Reset session separately. The smoke test injects both recovery outcomes without modifying another app.

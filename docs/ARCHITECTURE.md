@@ -8,11 +8,24 @@
 Command → Session.preview → AppKit fixture observation → Offline planner
         → policy and exact intent check → visible proposal (one slot, 15 s)
 Apply once → fresh observation and intent check → consume grant → set label
-           → read state and revision again → verified result or error
+           → read state and revision again → verified result or stopped recovery
 Stop → discard pending proposal and latch until reset
 ```
 
-The desktop retains one window and one immutable control reference. Read only a noneditable AXStaticText cell with the expected identifier in the key window. Accept two values and pass an enum to core. Never parse on-screen text as an instruction. Changing text or losing focus invalidates the proposal. Recheck expiry, state and revision at confirmation. Verification failure can mean the change occurred. Stop and inspect before retrying. No automatic retries.
+The desktop retains one window and one immutable control reference. Read only a noneditable AXStaticText cell with the expected identifier in the key window. Accept two values and pass an enum to core. Never parse on-screen text as an instruction. Changing text or losing focus invalidates the proposal. Recheck expiry, state and revision at confirmation. Every approval captures a typed revision, session ID, cancellation generation, intended action, monotonic 15-second deadline and opaque binding. The binding uses a process-local instance token plus unique target, window, element and permission-generation tokens. A trusted adapter retains one immutable window and element pair per binding. Replacement requires a new binding and permission changes must invalidate its generation. These serials have no OS or cross-process authority.
+
+The panel moves the ticket out of its slot before dispatch. The core rechecks identity, state, revision, command and expiry against a fresh read. The adapter redeems a borrowed single-use grant at the setter boundary. A successful atomic generation change consumes the authorization. A cancellation handle can revoke stale work or latch zero from another thread. A stop after that boundary cannot undo a write already started. There is no external event queue or independent global shortcut.
+
+| Outcome | User-visible behavior |
+|---|---|
+| RejectedBeforeDispatch | No grant redeemed. Refuse the request. |
+| AppliedAndVerified | Setter returned success and identity, next revision, generation and value match. |
+| AppliedButUnverified | Setter returned success but read-back failed or changed. The effect may already be present. |
+| OutcomeUnknown | Dispatch started and the adapter reported an error. The effect may already be present. |
+
+Both uncertain outcomes stop the session. Clear pending work, disable commands, require **Inspect task** to read current state, then **Reset session** to acknowledge it. Failed inspection stays stopped. No automatic retries.
+
+The previous mutable RefCell guards spanned native methods that may synchronously invoke delegates. The panel now clones an Rc in a short borrow and stores the fixture revision and pending ticket in cells. Nested preview, confirmation and reset are rejected while invalidation and Stop remain available. Native smoke exercises a synthetic nested callback and recovery presentation. This cannot rule out every AppKit callback ordering.
 
 The portable [core](../crates/core/src/lib.rs) forbids unsafe Rust. Its [ports](../crates/core/src/ports.rs) separate observation, input, credentials, speech and model I/O. [AppKit](../apps/desktop/src/mac.rs) owns UI lifetimes, FFI, permission preflight and dispatch on the main thread. Its NSAccessibility read is in-process. No AXUIElement traversal, microphone, screen frames, global events, external actions or credential storage. Stop and ⌘. operate inside the app. One pending item, no held keys.
 
@@ -36,6 +49,6 @@ Before external input, add an independent global stop, a cancellation token per 
 
 Reuse authorized connections. Parallelize audio and selected-window preprocessing off the UI thread. Invalidate caches on focus or permission changes. Drop obsolete observations, prioritize stop over data and never dispatch a speculative partial action. [Benchmarks](BENCHMARKS.md) define measurement boundaries.
 
-## Code growth
+## Current release boundary
 
-Keep planning, policy and timing together while there is one fixture. Extract platform crates at the second adapter, audio at the first stream, storage at first secret and a benchmark crate at the second harness. Keep the probe CLI in providers. Existing branding and docs/decisions stay canonical. Pairing, persistent learning, MCP and privileged actions each require a separate decision. See [ADR 2](decisions/0002-fixture.md) and [Windows research](architecture/windows-port.md).
+Only Apple Silicon macOS is active. Keep the existing Rust core. Prioritize native AppKit and objc2 behavior, Accessibility, ScreenCaptureKit, Core Audio and measured Metal acceleration where appropriate. Frame processing and voice remain gated. See [ADR 2](decisions/0002-fixture.md).

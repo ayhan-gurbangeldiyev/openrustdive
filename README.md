@@ -20,7 +20,7 @@
   <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml"><img src="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml/badge.svg?branch=main" alt="Website workflow on main"></a>
 </p>
 
-**OpenRustDive** is an early-stage open-source project exploring voice, screen understanding and user-approved computer control in Rust.
+**OpenRustDive** is an open-source Rust project for Apple Silicon macOS. Our goal is a native AI assistant for voice, screen understanding and user-approved actions.
 
 
 **Founder, Creator, and Lead Maintainer** · [Ayhan Gurbangeldiyev](https://github.com/ayhan-gurbangeldiyev)
@@ -44,7 +44,9 @@ A task as simple as moving a date from a message into a calendar can span severa
 - **Act** — Review a proposed action before permitted mouse, keyboard or application automation.
 - Explore reusable workflows learned with consent, local and cloud models, MCP tools and cross-device tasks.
 
-Apple Silicon macOS comes first. Windows is in research. Linux and mobile support remain exploratory. CI covers builds and tests on desktop hosts.
+This development and release cycle targets Apple Silicon macOS only. Other CI hosts run inexpensive Rust portability checks. They have no application release targets. Website files in site/ and website checks are separate from the Rust app.
+
+Mission 001F binds a single-use approval to one fixture, session and action. If the result is uncertain, inspect the task and reset explicitly. The stop button is in-app only. [Verification](docs/BENCHMARKS.md) records 15/15 Rust tests in Mission 001 and 30/30 after hardening.
 
 ## Build from source
 

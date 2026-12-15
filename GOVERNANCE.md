@@ -6,6 +6,6 @@ Discuss changes in a focused issue. For new privileges, providers, dependencies 
 
 Keep MIT OR Apache-2.0 for existing code. Prefer permissive dependencies with clear grants, review transitive features, native code, model weights and redistributable notices. Update Cargo.lock, run cargo deny check licenses bans sources and cargo audit. Report issues under [SECURITY.md](SECURITY.md). Follow [conduct rules](CODE_OF_CONDUCT.md).
 
-Current CI builds, tests, formats and lints the workspace across three hosts. Keep read-only checkout and no PR secrets. Proposed follow-up CI pins the toolchain from rust-toolchain.toml, adds a macOS aarch64 release build and separate core tests, and schedules RustSec and license checks using reviewed pinned tools. Retain repository secret scanning and push protection. GUI tests require an isolated logged-in machine.
+Current CI builds, tests, formats and lints the workspace across three hosts. Keep read-only checkout and no PR secrets. CI checks the toolchain pin, performs an Apple Silicon release build and runs cargo-audit and cargo-deny. Only macOS is a release platform. Retain repository secret scanning and push protection. GUI tests require an isolated logged-in machine.
 
 Release only reviewed commits. Require changelog, security and privacy review, tested packages, dependency notices, signing, notarization, checksums and explicit founder authorization. No automatic publication from pull requests.
