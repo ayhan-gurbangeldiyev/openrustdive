@@ -61,6 +61,7 @@ fn safe_line(line: &str) -> bool {
 
 fn recognize(handler: &VNImageRequestHandler) -> Result<Vec<String>, isize> {
     let request = VNRecognizeTextRequest::new();
+    request.setMinimumTextHeight(0.006);
     request.setRecognitionLanguages(&NSArray::from_retained_slice(&[ns("tr-TR"), ns("en-US")]));
     let requests = NSArray::<VNRequest>::from_slice(&[&request]);
     handler
@@ -91,13 +92,32 @@ fn recognize(handler: &VNImageRequestHandler) -> Result<Vec<String>, isize> {
 }
 
 fn describe(old: &[String], new: &[String]) -> Option<String> {
-    let first = new.iter().find(|s| !old.contains(s))?;
-    let intro = if old.is_empty() {
-        "Pencerede şu yazıyor"
-    } else {
-        "Yeni metin"
-    };
-    Some(format!("{intro}. {first}"))
+    let mut fresh = new.iter().filter(|line| !old.contains(line));
+    let mut phrase = fresh.next()?.clone();
+    for line in fresh.take(2) {
+        if phrase.chars().count() + line.chars().count() > 145 {
+            break;
+        }
+        phrase.push_str(". ");
+        phrase.push_str(line);
+    }
+    Some(phrase)
+}
+
+fn best_voice() -> Retained<AVSpeechSynthesisVoice> {
+    // SAFETY: query installed system voices only, on the main thread.
+    unsafe {
+        let voices = AVSpeechSynthesisVoice::speechVoices();
+        let mut best = AVSpeechSynthesisVoice::voiceWithLanguage(Some(&ns("tr-TR")))
+            .expect("Install a Turkish system voice");
+        for i in 0..voices.count() {
+            let v = voices.objectAtIndex(i);
+            if v.language().to_string() == "tr-TR" && v.quality().0 > best.quality().0 {
+                best = v;
+            }
+        }
+        best
+    }
 }
 type Frame = (Instant, Result<Vec<String>, isize>);
 struct SinkState {
@@ -127,15 +147,18 @@ define_class!(
             kind: SCStreamOutputType,
         ) {
             // SAFETY: framework-owned buffer is borrowed synchronously only.
-            if kind != SCStreamOutputType::Screen || unsafe { sample.image_buffer() }.is_none() {
+            if kind != SCStreamOutputType::Screen {
                 return;
             }
+            let Some(buffer) = (unsafe { sample.image_buffer() }) else {
+                return;
+            };
             let now = Instant::now();
             let result = autoreleasepool(|_| {
                 let handler = unsafe {
-                    VNImageRequestHandler::initWithCMSampleBuffer_options(
+                    VNImageRequestHandler::initWithCVPixelBuffer_options(
                         VNImageRequestHandler::alloc(),
-                        sample,
+                        &buffer,
                         &NSDictionary::new(),
                     )
                 };
@@ -157,6 +180,32 @@ impl Drop for Feed {
         unsafe { self.stream.stopCaptureWithCompletionHandler(None) }
     }
 }
+fn dimensions(size: NSSize, fallback: Option<NSSize>) -> (usize, usize) {
+    let valid = |s: &NSSize| {
+        s.width.is_finite() && s.height.is_finite() && s.width >= 16. && s.height >= 16.
+    };
+    let Some(s) = Some(size).filter(valid).or_else(|| fallback.filter(valid)) else {
+        return (1600, 1000);
+    };
+    let k = (1920. / s.width).min(1440. / s.height).min(2.);
+    (
+        (s.width * k).round().max(16.) as usize,
+        (s.height * k).round().max(16.) as usize,
+    )
+}
+#[test]
+fn missing_geometry() {
+    let empty = NSSize::new(0., 0.);
+    assert_eq!(
+        dimensions(empty, Some(NSSize::new(800., 600.))),
+        (1600, 1200)
+    );
+    assert_eq!(dimensions(empty, None), (1600, 1000));
+    assert_eq!(
+        dimensions(NSSize::new(f64::NAN, 0.), Some(empty)),
+        (1600, 1000)
+    );
+}
 fn start(filter: &SCContentFilter) -> Result<Feed, isize> {
     let (tx, frames) = mpsc::sync_channel(2);
     let (err, errors) = mpsc::channel();
@@ -176,19 +225,24 @@ fn start(filter: &SCContentFilter) -> Result<Feed, isize> {
         };
         let sink: Retained<Sink> = msg_send![super(Sink::alloc().set_ivars(state)), init];
         let cfg = SCStreamConfiguration::new();
+        // A new filter can report CGRectZero before the first frame.
+        // Never translate missing geometry into a 2x2 output texture.
         let size = filter.contentRect().size;
-        let scale = (1440. / size.width.max(1.))
-            .min(1000. / size.height.max(1.))
-            .min(2.);
-        cfg.setWidth((size.width * scale).clamp(2., 1440.) as usize);
-        cfg.setHeight((size.height * scale).clamp(2., 1000.) as usize);
+        let fallback = filter
+            .includedWindows()
+            .firstObject()
+            .map(|w| w.frame().size);
+        let (width, height) = dimensions(size, fallback);
+        cfg.setWidth(width);
+        cfg.setHeight(height);
+        cfg.setScalesToFit(true);
         cfg.setPreservesAspectRatio(true);
         cfg.setShowsCursor(false);
         // Explicit SDR BGRA avoids Vision InvalidImage on native stream buffers.
         cfg.setPixelFormat(u32::from_be_bytes(*b"BGRA"));
         cfg.setCapturesAudio(false);
         cfg.setCaptureMicrophone(false);
-        cfg.setMinimumFrameInterval(CMTime::new(1, 2));
+        cfg.setMinimumFrameInterval(CMTime::new(1, 5));
         cfg.setQueueDepth(3);
         let stream = SCStream::initWithFilter_configuration_delegate(
             SCStream::alloc(),
@@ -245,6 +299,7 @@ struct Ui {
     button: Retained<NSButton>,
     synth: Retained<AVSpeechSynthesizer>,
     voice: Retained<AVSpeechSynthesisVoice>,
+    probe: bool,
     selecting: bool,
     reading: Option<Reading>,
     next_phrase: Option<String>,
@@ -258,6 +313,17 @@ fn with_ui(f: impl FnOnce(&mut Ui)) {
     })
 }
 impl Ui {
+    fn speak(&self, phrase: &str) {
+        // SAFETY: plain local speech on the main thread. Never modify device volume.
+        unsafe {
+            let text = AVSpeechUtterance::speechUtteranceWithString(&ns(phrase));
+            text.setVoice(Some(&self.voice));
+            text.setVolume(1.0);
+            text.setRate(0.55);
+            self.synth.speakUtterance(&text);
+        }
+    }
+
     fn stop(&mut self, reason: &str) {
         self.reading = None;
         self.selecting = false;
@@ -266,6 +332,9 @@ impl Ui {
         unsafe {
             self.synth
                 .stopSpeakingAtBoundary(AVSpeechBoundary::Immediate);
+        }
+        if self.probe {
+            eprintln!("stop {reason}");
         }
         self.status.setStringValue(&ns(reason));
         self.button.setTitle(&ns("Pencere seç"));
@@ -303,9 +372,25 @@ impl Ui {
                     return;
                 }
             };
+            if self.probe && (!read.received || lines != read.old) {
+                eprintln!(
+                    "frame_ms={} ocr_ms={} readable={} fixture_match={}",
+                    read.started.elapsed().as_millis(),
+                    since.elapsed().as_millis(),
+                    !lines.is_empty(),
+                    lines.iter().any(|l| l == "Bugün hava güneşli")
+                );
+            }
             read.received = true;
             if lines != read.old {
-                self.next_phrase = describe(&read.old, &lines);
+                self.next_phrase = if self.probe {
+                    lines
+                        .iter()
+                        .find(|l| l.as_str() == "Bugün hava güneşli" && !read.old.contains(l))
+                        .cloned()
+                } else {
+                    describe(&read.old, &lines)
+                };
                 read.old = lines;
             }
             self.status.setStringValue(&ns(if read.old.is_empty() {
@@ -320,9 +405,12 @@ impl Ui {
             if !self.synth.isSpeaking()
                 && let Some(phrase) = self.next_phrase.take()
             {
-                let text = AVSpeechUtterance::speechUtteranceWithString(&ns(&phrase));
-                text.setVoice(Some(&self.voice));
-                self.synth.speakUtterance(&text);
+                if self.probe {
+                    eprintln!("speech_ms={}", read.started.elapsed().as_millis());
+                }
+                self.speak(&phrase);
+                self.status
+                    .setStringValue(&ns("Türkçe seslendirme başladı"));
             }
         }
     }
@@ -353,7 +441,7 @@ define_class!(
         fn selected(&self,filter:Option<&SCContentFilter>){
             with_ui(|ui|{
                 if !ui.selecting {ui.stop("Paylaşım durdu.");return}
-                ui.selecting=false;
+                if ui.probe {eprintln!("selected");} ui.selecting=false;
                 let Some((filter,id))=filter.and_then(|f|target(f).map(|id|(f,id))) else {ui.stop("Tek bir farklı uygulama penceresi seç.");return};
                 let feed=match start(filter){Ok(v)=>v,Err(code)=>{ui.stop(&format!("Akış başlatılamadı ({code})."));return}};ui.reading=Some(Reading{filter:filter.retain(),identity:id,started:Instant::now(),feed,received:false,old:Vec::new()});
                 ui.status.setStringValue(&ns("Tek pencere · Metin tanınıyor…"));
@@ -364,12 +452,7 @@ define_class!(
         fn test_voice(&self,_:&NSButton){
             with_ui(|ui|{
                 if ui.reading.is_some() || ui.selecting {return}
-                // SAFETY: local fixed text on the main thread.
-                unsafe {
-                    let text=AVSpeechUtterance::speechUtteranceWithString(&ns("Merhaba. Türkçe ses denemesi."));
-                    text.setVoice(Some(&ui.voice));
-                    ui.synth.speakUtterance(&text);
-                }
+                ui.speak("Merhaba. Türkçe ses denemesi.");
                 ui.status.setStringValue(&ns("Ses denemesi · Paylaşım kapalı"));
             });
         }
@@ -378,7 +461,7 @@ define_class!(
             let mut present=false;
             with_ui(|ui|{
                 if ui.reading.is_some()||ui.selecting{ui.stop("Okuma kapalı.");return}
-                ui.selecting=true;
+                if ui.probe {eprintln!("picker");} ui.selecting=true;
                 ui.button.setTitle(&ns("Vazgeç"));
                 ui.status.setStringValue(&ns("Paylaşılacak tek pencereyi seç."));
                 present=true;
@@ -392,7 +475,7 @@ define_class!(
             with_ui(|ui|{closed = !ui.window.isVisible();ui.tick();});
             if closed {if let Some(m)=MainThreadMarker::new(){NSApplication::sharedApplication(m).terminate(None);} return}
             // SAFETY: tick: is this one-argument selector on the main loop.
-            unsafe{self.performSelector_withObject_afterDelay(sel!(tick:),None,0.12);}
+            unsafe{self.performSelector_withObject_afterDelay(sel!(tick:),None,0.04);}
         }
     }
 );
@@ -450,7 +533,7 @@ fn main() {
             root.addSubview(&v);
             v
         };
-        label("Tek pencere · Türkçe anlatım", 165., 21.);
+        label("Tek pencere · Hızlı Türkçe", 165., 21.);
         label(
             "Yeni metinler 90 saniye boyunca bu Mac’te sesli okunur.",
             134.,
@@ -493,8 +576,7 @@ fn main() {
             picker.setDefaultConfiguration(&config);
             picker.addObserver(ProtocolObject::from_ref(&*reader));
             picker.setActive(true);
-            let voice = AVSpeechSynthesisVoice::voiceWithLanguage(Some(&ns("tr-TR")))
-                .expect("Install a Turkish system voice");
+            let voice = best_voice();
             UI.with(|u| {
                 *u.borrow_mut() = Some(Ui {
                     window: win.clone(),
@@ -502,6 +584,7 @@ fn main() {
                     status,
                     synth: AVSpeechSynthesizer::new(),
                     voice,
+                    probe: std::env::args().any(|a| a == "--textedit-test"),
                     selecting: false,
                     reading: None,
                     next_phrase: None,
@@ -513,7 +596,7 @@ fn main() {
         app.activate();
         // SAFETY: tick: accepts nil and schedules only one follow-up.
         unsafe {
-            reader.performSelector_withObject_afterDelay(sel!(tick:), None, 0.12);
+            reader.performSelector_withObject_afterDelay(sel!(tick:), None, 0.04);
         }
         reader
     });
@@ -545,7 +628,7 @@ fn verify_ocr(m: MainThreadMarker, app: &NSApplication) {
     let window = unsafe {
         let w = NSWindow::initWithContentRect_styleMask_backing_defer(
             NSWindow::alloc(m),
-            rect(0., 0., 680., 140.),
+            rect(0., 0., 850., 710.),
             NSWindowStyleMask::Titled,
             NSBackingStoreType::Buffered,
             false,
@@ -560,7 +643,7 @@ fn verify_ocr(m: MainThreadMarker, app: &NSApplication) {
     label.setDrawsBackground(true);
     label.setBackgroundColor(Some(&NSColor::whiteColor()));
     label.setTextColor(Some(&NSColor::blackColor()));
-    label.setFont(Some(&NSFont::systemFontOfSize(36.)));
+    label.setFont(Some(&NSFont::systemFontOfSize(13.)));
     label.setFrame(rect(36., 40., 620., 64.));
     root.addSubview(&label);
     window.center();

@@ -36,7 +36,7 @@ block2 = "0.6"
 objc2-av-foundation = {version="0.3.2", default-features=false, features=["std","AVCaptureDevice","AVMediaFormat","block2"]}
 
 [features]
-reader = ["dep:objc2-core-media","objc2-vision/objc2-core-media","objc2-screen-capture-kit/dispatch2","objc2-screen-capture-kit/objc2-core-media","window-lab","objc2-foundation/NSThread","objc2-screen-capture-kit/SCContentSharingPicker","dep:objc2-vision","dep:objc2-avf-audio"]
+reader = ["dep:objc2-core-media","objc2-vision/objc2-core-video","objc2-screen-capture-kit/dispatch2","objc2-screen-capture-kit/objc2-core-media","window-lab","objc2-foundation/NSThread","objc2-screen-capture-kit/SCContentSharingPicker","dep:objc2-vision","dep:objc2-avf-audio"]
 window-lab = ["dep:objc2-screen-capture-kit","dep:objc2-core-graphics","objc2-app-kit/objc2-core-graphics","objc2-app-kit/NSColorSpace","objc2-foundation/NSError"]
 
 [dependencies.objc2-screen-capture-kit]

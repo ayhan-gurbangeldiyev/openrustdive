@@ -49,3 +49,7 @@ The standalone reader adds local OCR for a selected test window. A visual previe
 Only with a dedicated Keychain key and consent to send the fixed prompt to Google and consume API quota, run `ORD_FIXED_SPEECH_PROBE=yes cargo test --release --locked turkish_live_probe -- --ignored --nocapture`. Never run this in CI.
 
 The separate reader fixture encountered Vision error 13 (invalid image) with a native stream. Explicit BGRA passed four consecutive debug trials and a packaged trial. The packaged run matched the first and changed Turkish lines after 353 and 373 ms respectively. This measures a same-process AppKit test window through ScreenCaptureKit and Vision. Cross-application picker access and audible speech require a separate manual check.
+
+### Small-text follow-up
+
+With 13-point text in an 850 × 710 point fixture, Vision reported a 2 × 2 pixel input even with BGRA. The old code clamped missing filter dimensions to two pixels. The stream now checks the selected window frame and uses a bounded fallback if both sizes are unavailable. Four packaged runs matched both lines. First matches took 684, 290, 227 and 227 ms. Updates took 352, 187, 163 and 185 ms. These are local recognition timings, excluding audio. This fixture differs from the earlier 36-point test and does not establish a speedup factor.

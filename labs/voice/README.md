@@ -88,6 +88,8 @@ app="$(bash reader.sh | tail -1)"
 open "$app"
 ```
 
-The fixture reads only its own synthetic window. In the preview, use **Sesi dene** to check speech before sharing. Choose **Pencere seç** and select a non-sensitive TextEdit test window with the system picker. Change “Yağmur başladı” to “Bugün hava güneşli”. Listen for the first new readable line. Use **Durdur** to stop. The session ends after 90 seconds. Do not grant Terminal screen access.
+The fixture reads only its own synthetic window. In the preview, use **Sesi dene** to check speech before sharing. Choose **Pencere seç** and select a non-sensitive TextEdit test window with the system picker. Change “Yağmur başladı” to “Bugün hava güneşli”. Listen for up to three new readable lines. Use **Durdur** to stop. The session ends after 90 seconds. Do not grant Terminal screen access.
 
 This separate binary uses local Apple Vision and Turkish speech. It does not connect to Gemini, use the microphone, read credentials or save frames. Close any other voice or recording sessions first to avoid acoustic disclosure. Text filters cannot reliably detect secrets. Never select a private window. This is text reading only, without visual reasoning or computer control.
+
+For a scoped cross-process check, prepare a new TextEdit document with only “Bugün hava güneşli” and run `"$app/Contents/MacOS/window-reader" --textedit-test`. Select just that document. This diagnostic mode speaks only the exact fixture sentence and reports timing, match flags and lifecycle events without printing recognized text. Quit and reopen normally to read other text. The app selects the highest quality installed Turkish voice available through AVSpeech, requests full utterance volume and leaves the system volume unchanged.
