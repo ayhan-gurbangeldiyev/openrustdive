@@ -6,7 +6,7 @@
         <title>OpenRustDive — Speak. See. Act.</title>
         <meta
             name="description"
-            content="Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap."
+            content="OpenRustDive is an open-source Rust project for Apple Silicon macOS. Watch the concept film and explore read-only Accessibility benchmarks and planned voice features."
         />
         <link rel="canonical" href="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
         <meta name="author" content="Ayhan Gurbangeldiyev" />
@@ -19,7 +19,7 @@
         <meta property="og:url" content="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
         <meta
             property="og:description"
-            content="Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap."
+            content="OpenRustDive is an open-source Rust project for Apple Silicon macOS. Watch the concept film and explore read-only Accessibility benchmarks and planned voice features."
         />
         <meta
             property="og:image"
@@ -39,7 +39,8 @@
         <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
         <link rel="manifest" href="site.webmanifest" />
-        <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" as="image" href="amber.webp" fetchpriority="high" />
+        <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin />
         <script type="application/ld+json">
             {
                 "@context": "https://schema.org",
@@ -102,7 +103,7 @@
                         "url": "https://ayhan-gurbangeldiyev.github.io/openrustdive/",
                         "name": "OpenRustDive — Speak. See. Act.",
                         "headline": "Meet OpenRustDive",
-                        "description": "Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap.",
+                        "description": "OpenRustDive is an open-source Rust project for Apple Silicon macOS. Watch the concept film and explore read-only Accessibility benchmarks and planned voice features.",
                         "inLanguage": "en",
                         "image": "https://ayhan-gurbangeldiyev.github.io/openrustdive/social.png",
                         "isPartOf": {
@@ -124,7 +125,7 @@
         </script>
         <script src="theme.js"></script>
         <link rel="stylesheet" href="style.css" />
-    </head>
+    <link rel="stylesheet" href="motion.css"><script defer src="motion.js"></script></head>
     <body>
         <a class="skip" href="#main">Skip to content</a>
         <header>
@@ -133,8 +134,8 @@
                     ><img src="favicon-96x96.png" width="40" height="40" alt="" />OpenRustDive</a
                 >
                 <nav id="links" aria-label="Main">
-                    <a href="#features">Overview</a><a href="#architecture">Architecture</a
-                    ><a href="#roadmap">Roadmap</a><a href="#documentation">Docs</a
+                    <a href="#features">Overview</a><a href="#models">Models</a><a href="#architecture">Architecture</a
+                    ><a href="#performance">Performance</a><a href="#documentation">Docs</a
                     ><a href="#founder">Founder</a> <a href="privacy.html">Privacy</a>
                 </nav>
                 <div class="tools">
@@ -213,14 +214,12 @@
         </header>
         <main id="main">
             <article>
-                <div class="intro">
-                    <div class="meta">
-                        <time datetime="2026-12-15">December 15, 2026</time
-                        ><span>Early development</span>
-                    </div>
-                    <h1>Meet OpenRustDive</h1>
-                    <p>Speak. See. Act.</p>
-                    <div class="cta">
+                <div class="hero">
+<div class="intro">
+<a class="eyeline" href="#download"><span></span> Apple Silicon · Coming soon ↓</a>
+<h1>Speak. See. Act.<br><em>At Rust speed.</em></h1>
+<p>A voice assistant for macOS, in development.<br>Built in Rust for speed and safety.</p>
+<div class="cta">
                         <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive"
                             ><svg
                                 aria-hidden="true"
@@ -253,36 +252,84 @@
                             >
                                 <path d="M5 19 19 5M6 5h13v13" /></svg
                         ></a>
-                        <button id="share" hidden>
-                            <svg
-                                aria-hidden="true"
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                fill="none"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                            >
-                                <path d="M12 15V2m-5 5 5-5 5 5M5 11H3v10h18V11h-2" /></svg
-                            >Share
-                        </button>
-                    </div>
-                    <span role="status" id="feedback"></span>
-                </div>
-                <div class="cover">
-                    <img
-                        alt="OpenRustDive’s amber gear and cursor framed in frosted glass"
-                        src="logo-768.webp"
-                        srcset="logo-384.webp 384w, logo-768.webp 768w, logo-1152.webp 1152w"
-                        sizes="(max-width: 700px) 44vw, 280px"
-                        fetchpriority="high"
-                        width="768"
-                        height="768"
-                    />
-                </div>
-                <div class="layout">
+
+<a id="watch" href="teaser.mp4"><svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 3Q4 1 6 2L17 9Q19 10 17 11L6 18Q4 19 4 17Z"/></svg>Watch teaser</a></div>
+</div>
+<div class="showcase">
+<div class="landscape" aria-hidden="true"></div>
+<div class="stage" aria-hidden="true">
+<div class="glass calendar">
+<div class="toolbar"><i class="lights"></i>Calendar</div>
+<strong>June <small>2026</small></strong>
+<div class="days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span class="today">15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span></div>
+</div>
+<div class="glass notes">
+<div class="toolbar"><i class="lights"></i>Notes</div>
+<strong>Launch checklist</strong>
+<span><i>✓</i> Review design</span>
+<span><i>✓</i> Finalize build</span>
+<span><i></i> Share preview</span>
+</div>
+<div class="glass editor">
+<div class="toolbar"><i class="lights"></i>main.rs</div>
+<pre><span>fn</span> main() {
+   <span>let</span> agent = <em>Dive</em>::new();
+   agent.<em>listen</em>();
+   agent.<em>observe</em>();
+}</pre>
+</div>
+<div class="glass files">
+<div class="toolbar"><i class="lights"></i>Files</div>
+<div class="folders"><span>Assets</span><span>Project</span><span>Docs</span></div>
+</div>
+<div class="emblem"><img src="logo-384.webp" width="384" height="384" alt=""></div>
+<div class="capsule"><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0m-7 7v4"/></svg></span><div class="wave"><b style="--h:8;--i:0"></b><b style="--h:14;--i:1"></b><b style="--h:24;--i:2"></b><b style="--h:36;--i:3"></b><b style="--h:18;--i:4"></b><b style="--h:29;--i:5"></b><b style="--h:45;--i:6"></b><b style="--h:31;--i:7"></b><b style="--h:15;--i:8"></b><b style="--h:24;--i:9"></b><b style="--h:39;--i:10"></b><b style="--h:20;--i:11"></b><b style="--h:11;--i:12"></b><b style="--h:21;--i:13"></b><b style="--h:34;--i:14"></b><b style="--h:26;--i:15"></b><b style="--h:12;--i:16"></b><b style="--h:7;--i:17"></b></div>
+<div class="states"><span style="--n:0">Listening</span><span style="--n:1">Thinking</span><span style="--n:2">Speaking</span><span style="--n:3">Acting</span></div></div>
+<div class="pointer"><svg viewBox="0 0 60 62" fill="none"><defs><linearGradient id="spark" x2=".8" y2="1"><stop stop-color="#ffca69"/><stop offset=".48" stop-color="#ff8120"/><stop offset="1" stop-color="#d54300"/></linearGradient></defs><path d="M7 12Q4 4 13 7L51 24Q59 28 50 32L35 36Q32 37 31 40L25 54Q21 61 18 52Z" stroke="#fff9ea" stroke-width="3" fill="url(#spark)"/></svg></div>
+</div>
+<div class="preview-tools"><span>Product preview · Simulated interactions</span><button id="playback" hidden aria-label="Pause animation"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M5 3h3v14H5zm7 0h3v14h-3z"/></svg></button></div></div>
+</div>
+<dialog id="theatre" aria-label="OpenRustDive concept film"><button aria-label="Close teaser" id="close-film">×</button><video poster="social.png" controls muted playsinline preload="none" aria-label="Concept film. A voice waveform appears and an amber cursor moves across illustrated Mac windows."></video></dialog><div class="exhibit">
+<section id="models" class="reveal">
+<div class="kicker">Model ecosystem</div><h2>Your computer. Your models.<br><em>Your control.</em></h2>
+<p>Explore the design for local and hosted models. These examples never send a request.</p>
+<div class="choices" role="group" aria-label="Choose a model path">
+<button aria-pressed="true" aria-controls="local-path">On device</button>
+<button aria-pressed="false" aria-controls="api-path">Cloud APIs</button>
+<button aria-pressed="false" aria-controls="voice-path">Live voice</button></div>
+<div class="paths" aria-live="polite">
+<div id="local-path"><div class="orbit" aria-hidden="true"><i>AI</i></div><div><small>Local experiment · PR #5</small><h3>Qwen via llama.cpp</h3><p>A separate test tool sent one fixed prompt over loopback. The desktop prototype uses two offline commands. Ollama has mock coverage only.</p></div></div>
+<div id="api-path"><div class="orbit" aria-hidden="true"><i>{ }</i></div><div><small>Planned · opt-in</small><h3>OpenAI, Gemini and OpenRouter</h3><p>Review the model, destination and cost before any data leaves your Mac. The design rules out automatic paid fallback.</p></div></div>
+<div id="voice-path"><div class="orbit" aria-hidden="true"><i>∿</i></div><div><small>Planned · voice</small><h3>Gemini Live, GPT Realtime and Grok</h3><p>Interrupt speech, edit a transcript and decide when to share context. <a href="#integrations">Compare planned integrations ↓</a></p></div></div>
+</div></section>
+<section class="reveal" id="performance">
+<div class="kicker">Performance · Developer preview</div>
+<h2>Rust speed, with safety checks.</h2>
+<p>The Rust prototype reads one label in our own Mac test app. It checks the signed app, window focus and Accessibility permission before accepting the result. If a check fails, it discards the result.</p>
+<div class="metrics"><div><b>3.40 <small>ms</small></b>Warm median</div><div><b>3.88 <small>ms</small></b>Warm p95</div><div><b>240/240</b>Reads verified</div></div>
+<p class="fine">Apple M2 Pro · macOS 27.2.1 · 40 fresh and 200 reused AX references. This measures a controlled read only. Voice and external actions remain planned. <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/067bd3d60c2382b74cce954bbb03465a89fb2e37/docs/BENCHMARKS.md#mission-002f">Read the method ↗</a></p></section>
+<section id="development" class="reveal">
+<div class="kicker">Development status</div><h2>Built in the open.</h2>
+<p>The Mac prototypes are under review. Try the <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/pull/5">offline task window</a> or inspect the <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/pull/6">read-only helper</a>. No public binary release yet.</p>
+<div class="metrics" id="repo-stats"><a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/stargazers"><b data-stat="stars">0</b>Stars ↗</a><a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/forks"><b data-stat="forks">0</b>Forks ↗</a><a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/releases"><b data-stat="downloads">0</b>Release downloads ↗</a></div>
+<p class="fine">GitHub snapshot · <time id="snapshot">2026-12-15</time> · Public release assets only.</p>
+</section><section class="reveal" id="integrations">
+<div class="kicker">Planned integrations</div>
+<h2>Three ways to talk.<br>One way to code.</h2>
+<p>Choose a voice model for conversation or a coding agent for a repository task. These examples illustrate possible workflows. No provider is connected, and voice latency has yet to be measured.</p>
+<div class="providers"><div class="provider" id="plan-gemini-color">
+ <img src="gemini-color.svg" width="38" height="38" alt="" />
+ <h3>Gemini Live</h3><strong>Voice and vision</strong><p>Ask a question about a diagram while sharing just the image you selected.</p>
+ <a href="https://ai.google.dev/gemini-api/docs/live">Gemini Live API ↗</a></div><div class="provider" id="plan-openai">
+ <img src="openai.svg" width="38" height="38" alt="" />
+ <h3>GPT Realtime</h3><strong>Voice and tools</strong><p>Interrupt a spoken answer and ask for a calendar draft to review before saving.</p>
+ <a href="https://developers.openai.com/api/docs/guides/realtime/">OpenAI Realtime API ↗</a></div><div class="provider" id="plan-grok">
+ <img src="grok.svg" width="38" height="38" alt="" />
+ <h3>Grok</h3><strong>Speech to speech</strong><p>Talk through a checklist and ask a follow-up without switching to the keyboard.</p>
+ <a href="https://docs.grok.com/developers/model-capabilities/audio/speech-to-speech">Grok voice API ↗</a></div><div class="provider" id="plan-opencode">
+ <img src="opencode.svg" width="38" height="38" alt="" />
+ <h3>OpenCode</h3><strong>Coding agent</strong><p>Send a scoped coding task to a project session and review the proposed diff. This is a separate developer workflow.</p>
+ <a href="https://opencode.ai/docs/build/sdk/">OpenCode SDK ↗</a></div></div><p class="fine">Design goal · You choose the destination and what to share. Any action that changes your Mac would require approval.</p><p class="fine">Provider names and marks identify proposed integrations. No affiliation or endorsement is implied.</p></section></div><div class="layout">
                     <aside>
                         <nav aria-label="On this page">
                             <a href="#features">The idea</a><a href="#architecture">How it could work</a
@@ -314,8 +361,8 @@
                             </p>
                         </section>
                         <section id="architecture">
-                            <h2>How it could work</h2>
-                            <p>
+<h2>How it could work</h2>
+<div class="flow reveal" aria-label="Planned approval sequence"><span>Observe</span><i></i><span>Propose</span><i></i><span>Approve</span><i></i><span>Verify</span></div><p>
                                 Imagine selecting the invitation and saying, “Put this on my calendar.”
                                 Here’s how the
                                 <a
@@ -379,51 +426,25 @@
                                 <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive"
                                     >public Rust workspace</a
                                 >
-                                contains a library that reports its version and a smoke test. There is
-                                no installable agent, working demo or stable release. Windows, Linux and
-                                macOS are planned desktop targets. The current CI jobs check the library
-                                on those systems.
+                                targets Apple Silicon macOS. The main branch has a Rust library. Separate review branches contain local developer experiments. There is no installable public release.
                             </p>
                             <details id="demo">
                                 <summary>When can I try a demo?</summary>
                                 <p>
-                                    There is no release date. The first proposed prototype would use
-                                    synthetic screen content in read-only mode. We’ll add recordings
-                                    here once a working build exists.
+                                    The <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/pull/5">developer preview</a> lets you approve or cancel a simulated task. The film illustrates future interactions.
                                 </p>
                             </details>
                             <details id="benchmarks">
                                 <summary>Are there performance benchmarks?</summary>
                                 <p>
-                                    Measurements are pending for end-to-end latency, memory use, startup
-                                    time, installation size, task success rate and emergency stop
-                                    latency. Future results should identify the hardware, model and test
-                                    procedure.
+                                    See the <a href="#performance">controlled Accessibility measurements</a>. Physical stop and first voice response timings remain unmeasured.
                                 </p>
                             </details>
                         </section>
                         <section id="roadmap">
                             <h2>What comes next</h2>
                             <p>
-                                The workspace, licenses, contribution process and CI are in place. The
-                                next milestone is to agree on a threat model, permission boundaries and
-                                what should happen when someone presses stop.
-                            </p>
-                            <p>
-                                After a read-only prototype on one desktop platform, the
-                                <a
-                                    href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/docs/ROADMAP.md"
-                                    >roadmap</a
-                                >
-                                proposes evaluating local voice and vision models, then reviewing opt-in
-                                cloud processing. Approval and cancellation would be tested with
-                                simulated actions before any real input control.
-                            </p>
-                            <p>
-                                Longer-term questions include cross-device workflows, the Model Context
-                                Protocol (MCP) and what Android and iOS allow within their permission
-                                systems.
-                            </p>
+                                The <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/docs/ROADMAP.md">roadmap</a> starts with permission boundaries. Independent review, sensitive field tests and a global stop come before any external writes. We plan to evaluate local speech recognition and selected-window vision on Apple Silicon.</p>
                         </section>
                         <section id="documentation">
                             <h2>Build with us</h2>
@@ -631,9 +652,46 @@
                         </section>
                     </div>
                 </div>
+            <section class="release reveal" id="download" aria-labelledby="release-title">
+                <h2 id="release-title">Meet OpenRustDive</h2>
+                <p>Speak. See. Act.</p>
+                <div class="marks"><span>Planned integrations</span><div><a href="#plan-gemini-color" title="Gemini Live"><img src="gemini-color.svg" alt="Gemini Live" width="28" height="28"></a><a href="#plan-openai" title="GPT Realtime"><img src="openai.svg" alt="GPT Realtime" width="28" height="28"></a><a href="#plan-grok" title="Grok"><img src="grok.svg" alt="Grok" width="28" height="28"></a><a href="#plan-opencode" title="OpenCode"><img src="opencode.svg" alt="OpenCode" width="28" height="28"></a></div></div>
+                <div class="release-actions">
+                    <button disabled>
+                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                        Download for Apple Silicon · Coming soon
+                    </button>
+                    <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/releases">GitHub Releases ↗</a>
+                </div>
+                <div class="cover">
+                    <img
+                        alt="OpenRustDive’s amber gear and cursor framed in frosted glass"
+                        src="logo-768.webp"
+                        srcset="logo-384.webp 384w, logo-768.webp 768w, logo-1152.webp 1152w"
+                        sizes="(max-width: 700px) 44vw, 280px"
+                        loading="lazy" decoding="async"
+                        width="768"
+                        height="768"
+                    />
+                </div>
+            </section>
             </article>
         </main>
-        <footer>
+        <div class="sharing"><button id="share" hidden>
+                            <svg
+                                aria-hidden="true"
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                fill="none"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M12 15V2m-5 5 5-5 5 5M5 11H3v10h18V11h-2" /></svg
+                            >Share
+                        </button><span role="status" id="feedback"></span></div><footer>
             <div>
                 <span
                     >Created by

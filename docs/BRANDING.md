@@ -13,7 +13,7 @@ The GitHub README uses [light](../branding/readme-light.png) and [dark](../brand
 
 Browser assets live in `site/`. Check the transparent ICO at 16, 32 and 48 px on light and dark backgrounds. Fine details naturally soften at 16 px. The social card places the framed logo on the page background. A true vector edition would require separate artwork and review.
 
-Samples from the supplied image include #FEA63C, #F55D22, #FED58C, #3C3235 and #FBFCFE. Use darker text on light surfaces for contrast. The site bundles Manrope Latin under the [SIL Open Font License](../site/OFL.txt).
+Samples from the supplied image include #FEA63C, #F55D22, #FED58C, #3C3235 and #FBFCFE. Use darker text on light surfaces for contrast. The original teaser uses Manrope Latin under the [SIL Open Font License](../site/OFL.txt).
 
 ## Identity and clearance
 
@@ -34,3 +34,10 @@ Visit http://127.0.0.1:8391/openrustdive/ and stop with Ctrl+C. Run `python3 scr
 Keep the roadmap aligned with [the project roadmap](ROADMAP.md). Add verified recordings with captions in #demo, measured results with methodology in #benchmarks and dated article links in #blog. Update the sitemap when adding pages. The project-level robots.txt cannot set host-wide crawler rules. Leave the personal site's root configuration alone.
 
 Pages uploads only `site/` after a relevant push to main. Before a future repository transfer, update the canonical URL, Open Graph URLs, sitemap, robots file and validation URL, then recheck Pages settings.
+
+The launch page and privacy policy use [Inter](https://rsms.me/inter/) Latin Variable
+([SIL OFL 1.1](../site/inter-license.txt)). The earlier film retains Manrope.
+Gemini, OpenAI, Grok and OpenCode symbols are distributed as static SVGs from
+[Lobe Icons](https://github.com/lobehub/lobe-icons), @lobehub/icons-static-svg 1.107.0
+([MIT](../site/lobe-icons-license.txt)). Trademarks belong to their respective
+owners. Display them only as identifiers for prospective integrations.
