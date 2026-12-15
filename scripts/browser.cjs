@@ -71,6 +71,14 @@ async function check() {
                     await page.getAttribute("#theme", "aria-pressed"),
                     String(colorScheme === "light"),
                 );
+                await page.goto(base + "privacy.html");
+                assert.equal(await page.title(), "Privacy policy — OpenRustDive");
+                assert.equal(
+                    await page.getAttribute("#theme", "aria-pressed"),
+                    String(colorScheme === "light"),
+                );
+                assert.equal(await page.locator("h1").innerText(), "Privacy policy");
+                assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
                 await page.close();
                 console.log(process.argv[2], width, colorScheme, "passed");
             }

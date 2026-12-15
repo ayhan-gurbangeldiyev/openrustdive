@@ -1,5 +1,6 @@
 """Check project-relative links and browser assets without network access."""
 import json
+import re
 import struct
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
@@ -13,10 +14,16 @@ class Links(HTMLParser):
     def __init__(self):
         super().__init__()
         self.ids = set()
+        self.meta = {}
+        self.canonical = None
         self.targets = set()
 
     def handle_starttag(self, tag, attrs):
         data = dict(attrs)
+        if tag == "meta":
+            self.meta[data.get("property") or data.get("name")] = data.get("content")
+        if tag == "link" and data.get("rel") == "canonical":
+            self.canonical = data["href"]
         if "id" in data:
             assert data["id"] not in self.ids, data["id"]
             self.ids.add(data["id"])
@@ -40,13 +47,6 @@ html = (SITE / "index.html").read_text(encoding="utf-8")
 page.feed(html)
 assert "<title>OpenRustDive — Speak. See. Act.</title>" in html
 assert URL + "social.png" in html
-for link in page.targets:
-    if link.startswith("#"):
-        assert link[1:] in page.ids, link
-    elif not link.startswith("https://"):
-        assert not link.startswith("/") and ".." not in link, link
-        assert (SITE / link).is_file(), link
-
 manifest = json.loads((SITE / "site.webmanifest").read_text())
 assert manifest["scope"] == manifest["start_url"] == "./"
 icons = {entry["sizes"]: entry["src"] for entry in manifest["icons"]}
@@ -67,6 +67,40 @@ for index, size in enumerate((16, 32, 48)):
     assert dimensions(ico[start:start + length]) == (width, height) == (size, size)
 
 assert dimensions((SITE / "social.png").read_bytes()) == (1200, 630)
-assert ET.parse(SITE / "sitemap.xml").findtext(".//{*}loc") == URL
+locations = {node.text for node in ET.parse(SITE / "sitemap.xml").findall(".//{*}loc")}
+assert locations == {URL, URL + "privacy.html"}
 assert URL + "sitemap.xml" in (SITE / "robots.txt").read_text()
-print("Project paths, anchors, titles, sitemap and icon sizes verified.")
+summary = (SITE / "llms.txt").read_text(encoding="utf-8")
+descriptions = set()
+for filename, canonical in [("index.html", URL), ("privacy.html", URL + "privacy.html")]:
+    content = (SITE / filename).read_text(encoding="utf-8")
+    parsed = Links()
+    parsed.feed(content)
+    assert parsed.canonical == parsed.meta["og:url"] == canonical
+    assert canonical in summary
+    assert parsed.meta["description"] == parsed.meta["og:description"]
+    descriptions.add(parsed.meta["description"])
+    assert parsed.meta["og:image"] == URL + "social.png"
+    assert "noindex" not in parsed.meta["robots"]
+    for target in parsed.targets:
+        if target.startswith("#"):
+            assert target[1:] in parsed.ids, target
+        elif not target.startswith("https://"):
+            local, _, fragment = target.partition("#")
+            assert "/" not in local and (SITE / local).is_file(), local
+            if fragment:
+                assert local == "index.html" and fragment in page.ids, fragment
+    match = re.search(r'<script type="application/ld\+json">(.*?)</script>', content, re.S)
+    graph = json.loads(match.group(1))["@graph"]
+    entities = {entry["@type"]: entry for entry in graph}
+    assert entities["Person"]["name"] == "Ayhan Gurbangeldiyev"
+    assert entities["Project"]["founder"]["@id"] == entities["Person"]["@id"]
+    assert entities["SoftwareSourceCode"]["codeRepository"] == (
+        "https://github.com/ayhan-gurbangeldiyev/openrustdive"
+    )
+    kind = "Article" if filename == "index.html" else "WebPage"
+    assert entities[kind]["url"] == canonical
+    assert entities[kind]["about"]["@id"] == entities["SoftwareSourceCode"]["@id"]
+assert len(descriptions) == 2
+assert (SITE / "amber.webp").is_file()
+print("Project links, icons, discovery metadata and sitemap verified.")

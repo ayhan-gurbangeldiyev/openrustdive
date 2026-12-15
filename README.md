@@ -4,7 +4,7 @@
 
 **Speak. See. Act.**
 
-[Project website](https://ayhan-gurbangeldiyev.github.io/openrustdive/) · [Roadmap](docs/ROADMAP.md) · [Brand assets](docs/BRANDING.md)
+[Project website](https://ayhan-gurbangeldiyev.github.io/openrustdive/) · [Privacy policy](https://ayhan-gurbangeldiyev.github.io/openrustdive/privacy.html) · [Roadmap](docs/ROADMAP.md) · [Brand assets](docs/BRANDING.md)
 
 An open-source, Rust-powered, cross-platform computer use agent in early development.
 
