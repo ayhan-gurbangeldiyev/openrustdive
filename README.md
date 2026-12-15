@@ -1,12 +1,27 @@
-<p align="center"><img src="site/android-chrome-512x512.png" alt="OpenRustDive amber gear and pointer in a frosted glass frame" width="132"></p>
+<p align="center">
+  <a href="https://ayhan-gurbangeldiyev.github.io/openrustdive/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="branding/readme-dark.png">
+      <img src="branding/readme-light.png" width="100%" alt="Meet OpenRustDive — Speak. See. Act.">
+    </picture>
+  </a>
+</p>
 
-# OpenRustDive
+<p align="center">
+  <a href="https://ayhan-gurbangeldiyev.github.io/openrustdive/"><strong>Project website</strong></a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="https://ayhan-gurbangeldiyev.github.io/openrustdive/privacy.html">Privacy policy</a> ·
+  <a href="docs/BRANDING.md">Brand assets</a> ·
+  <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/discussions">Discussions</a>
+</p>
 
-**Speak. See. Act.**
+<p align="center">
+  <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/ci.yml"><img src="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/ci.yml/badge.svg?branch=main" alt="Rust CI on main"></a>
+  <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml"><img src="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml/badge.svg?branch=main" alt="Website workflow on main"></a>
+</p>
 
-[Project website](https://ayhan-gurbangeldiyev.github.io/openrustdive/) · [Privacy policy](https://ayhan-gurbangeldiyev.github.io/openrustdive/privacy.html) · [Roadmap](docs/ROADMAP.md) · [Brand assets](docs/BRANDING.md)
+**OpenRustDive** is an early-stage open-source project exploring voice, screen understanding and user-approved computer control in Rust.
 
-An open-source, Rust-powered, cross-platform computer use agent in early development.
 
 **Founder, Creator, and Lead Maintainer** · [Ayhan Gurbangeldiyev](https://github.com/ayhan-gurbangeldiyev)
 
