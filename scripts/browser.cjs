@@ -43,6 +43,13 @@ async function check() {
                 await page.goto(base);
                 await page.evaluate(() => document.fonts.ready);
                 assert.equal(await page.title(), "OpenRustDive — Speak. See. Act.");
+                // Firefox schedules a lazy request asynchronously after intersection.
+                const cover = page.locator(".cover img");
+                await cover.scrollIntoViewIfNeeded();
+                await page.waitForFunction(() => {
+                    const image = document.querySelector(".cover img");
+                    return image.complete && image.naturalWidth > 0;
+                });
                 await page.evaluate(async () => {
                     const manifest = await fetch(
                         document.querySelector('link[rel="manifest"]').href,
@@ -57,7 +64,6 @@ async function check() {
                     }
                     // Exercise below-fold artwork before checking intrinsic dimensions.
                     for (const image of document.images) {
-                        if (image.loading === "lazy") image.scrollIntoView({ behavior: "instant" });
                         await image.decode();
                     }
                     window.scrollTo({ top: 0, behavior: "instant" });
