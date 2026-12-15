@@ -130,8 +130,8 @@ header {
     font-weight: 800;
 }
 .brand img {
-    width: 38px;
-    height: 38px;
+    width: 46px;
+    height: 46px;
 }
 nav {
     gap: clamp(18px, 2.6vw, 40px);
@@ -312,9 +312,9 @@ li {
 }
 .art img {
     position: absolute;
-    width: 115%;
+    width: 89%;
     height: auto;
-    transform: translateY(2.25%);
+    transform: rotate(9deg);
 }
 .art {
     filter: drop-shadow(0 26px 22px #a74d1721);
