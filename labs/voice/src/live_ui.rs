@@ -38,10 +38,10 @@ impl Canvas<'_> {
         let confirm = state == Status::ConfirmDelete;
         self.provider_icon("Gemini Live", "sparkles", 33., 86., 39.);
         self.label("Gemini 4 Live", 87., 83., 310., 17., 0.28);
-        self.detail("Optional voice session   ·   Turkish", 87., 108., 388.);
+        self.detail("Türkçe sesli sohbet   ·   Apple Silicon", 87., 108., 388.);
         self.line(33., 144., 478.);
-        self.label("Google AI Studio key", 34., 165., 245., 13., 0.24);
-        self.button("Get a key ↗", KEYS_LINK, self.frame(379., 157., 134., 31.))
+        self.label("Google AI Studio anahtarı", 34., 165., 245., 13., 0.24);
+        self.button("Anahtar al ↗", KEYS_LINK, self.frame(379., 157., 134., 31.))
             .setBordered(false);
         let field = NSSecureTextField::initWithFrame(
             NSSecureTextField::alloc(self.owner.mtm()),
@@ -66,45 +66,37 @@ impl Canvas<'_> {
             if present {
                 "Türkçe sohbet → Bağlantıyı test et. Mikrofon kapalı kalır."
             } else {
-                "Alan kayıttan sonra temizlenir. Kaydetmek eski kaydı değiştirir."
+                "Alan kayıttan sonra temizlenir. Anahtarı panodan da temizle."
             },
             34.,
             296.,
             476.,
         );
-        self.line(34., 335., 476.);
-        self.button("Usage & Costs", USAGE, self.frame(28., 354., 137., 34.));
+        let left = self.frame(34., 348., 128., 40.);
+        let middle = self.frame(172., 348., 152., 40.);
+        let right = self.frame(334., 348., 176., 40.);
+        self.voice_button("Kullanım", USAGE, left, false)
+            .setEnabled(!busy);
         if confirm {
-            self.button("Cancel", vault::CANCEL, self.frame(195., 354., 118., 34.));
-            self.button(
-                "Remove Local Key",
-                vault::CONFIRM,
-                self.frame(321., 354., 190., 34.),
-            );
+            self.voice_button("Vazgeç", vault::CANCEL, middle, false);
+            self.voice_button("Bu Mac’ten sil", vault::CONFIRM, right, false);
+        } else if present {
+            self.voice_button("Kaydı sil…", vault::DELETE, middle, false);
+            self.voice_button("Türkçe sohbet →", voice_ui::PAGE, right, true);
         } else {
-            let (label, tag) = if state == Status::Present {
-                ("Kaydı sil…", vault::DELETE)
-            } else {
-                ("Kaydı kontrol et", vault::CHECK)
-            };
-            self.button(label, tag, self.frame(175., 354., 148., 34.))
+            self.voice_button("Kaydı kontrol et", vault::CHECK, middle, false)
                 .setEnabled(!busy);
-            if present {
-                self.primary(
-                    "Türkçe sohbet →",
-                    voice_ui::PAGE,
-                    self.frame(335., 354., 176., 34.),
-                );
-            } else if busy {
-                self.button("Working…", 0, self.frame(335., 354., 176., 34.))
-                    .setEnabled(false);
-            } else {
-                self.primary(
-                    "Anahtarı kaydet",
-                    vault::SAVE,
-                    self.frame(335., 354., 176., 34.),
-                );
-            }
+            self.voice_button(
+                if busy {
+                    "Bekleniyor…"
+                } else {
+                    "Anahtarı kaydet"
+                },
+                vault::SAVE,
+                right,
+                true,
+            )
+            .setEnabled(!busy);
         }
     }
     pub fn gemini_usage(&self) {

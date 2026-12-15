@@ -18,10 +18,11 @@ for size in 16 32 128 256 512; do
         pixels=$((size * scale))
         suffix=""
         if [[ $scale == 2 ]]; then suffix="@2x"; fi
-        sips -z "$pixels" "$pixels" ../../branding/app-icon-1024.png \
+        sips -z "$pixels" "$pixels" ../../branding/OpenRustDiveLogo-transparent.png \
             --out "$icons/icon_${size}x${size}${suffix}.png" >/dev/null
     done
 done
+sips -g hasAlpha "$icons/icon_512x512@2x.png" | grep -q "hasAlpha: yes"
 iconutil -c icns "$icons" -o "$contents/Resources/Amber.icns"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

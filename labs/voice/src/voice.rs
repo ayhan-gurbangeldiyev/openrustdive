@@ -29,6 +29,8 @@ pub struct Shared {
     pub failed: AtomicBool,
     pub epoch: AtomicUsize,
     pub level: AtomicUsize,
+    pub wait_ms: AtomicUsize,
+    pub gaps: AtomicUsize,
     pub ready: AtomicBool,
     pub replies: AtomicUsize,
     pub speaking: AtomicBool,

@@ -2,8 +2,8 @@
 //! startup probes, command line arguments, network requests or raw errors.
 use super::*;
 use security_framework::{
-    item::{ItemClass, ItemSearchOptions},
-    passwords::{PasswordOptions, delete_generic_password_options, set_generic_password_options},
+    item::{ItemAddOptions, ItemAddValue, ItemClass, ItemSearchOptions},
+    passwords::{PasswordOptions, delete_generic_password_options},
 };
 use std::thread::JoinHandle;
 use zeroize::Zeroizing;
@@ -26,6 +26,7 @@ pub enum Status {
     Present,
     Empty,
     ConfirmDelete,
+    Exists,
     Failed,
     Invalid,
     Deleted,
@@ -38,6 +39,7 @@ impl Status {
             Self::Present => "✓ Anahtar kayıtlı. Şimdi bağlantıyı test edebilirsin.",
             Self::Empty => "Kayıt bulunamadı. Anahtarı yapıştır ve kaydet.",
             Self::ConfirmDelete => "Yerel kopya silinsin mi? Google anahtarı etkin kalır.",
+            Self::Exists => "Kayıt zaten var. “Kaydı kontrol et” ile devam et.",
             Self::Failed => "Kayıt doğrulanamadı. Anahtar Zinciri erişimini kontrol et.",
             Self::Invalid => "Geçersiz biçim. Yalnızca API anahtarını yapıştır.",
             Self::Deleted => "Yerel kayıt silindi. Google anahtarı etkin kalır.",
@@ -61,15 +63,21 @@ fn perform_for(service: &str, req: Request) -> Status {
     let mut options = PasswordOptions::new_generic_password(service, ACCOUNT);
     options.set_access_synchronized(Some(false));
     let result = match req {
-        Request::Save(secret) => match set_generic_password_options(secret.as_bytes(), options) {
-            Ok(()) => {
-                return match perform_for(service, Request::Check) {
-                    Status::Present => Status::Present,
-                    _ => Status::Failed,
-                };
-            }
-            Err(e) => Err(e),
-        },
+        Request::Save(secret) => {
+            // SecItemAdd only. Never update an existing item (even across two app instances).
+            // No kSecAttrSynchronizable flag, so macOS creates a local item.
+            let mut item = ItemAddOptions::new(ItemAddValue::Data {
+                class: ItemClass::generic_password(),
+                data: core_foundation::data::CFData::from_buffer(secret.as_bytes()),
+            });
+            return match item.set_service(service).set_account_name(ACCOUNT).add() {
+                Ok(()) if perform_for(service, Request::Check) == Status::Present => {
+                    Status::Present
+                }
+                Err(e) if e.code() == -25299 => Status::Exists,
+                _ => Status::Failed,
+            };
+        }
         Request::Delete => delete_generic_password_options(options).map(|_| Status::Deleted),
         Request::Check => ItemSearchOptions::new()
             .class(ItemClass::generic_password())
@@ -226,12 +234,17 @@ mod tests {
         assert!(valid(&fake));
         assert_eq!(perform_for(&service, Request::Check), Status::Empty);
         let saved = perform_for(&service, Request::Save(fake.clone()));
+        let second = perform_for(
+            &service,
+            Request::Save(Zeroizing::new("different-synthetic-key".to_string())),
+        );
         let mut opts = PasswordOptions::new_generic_password(&service, ACCOUNT);
         opts.set_access_synchronized(Some(false));
         let matches = security_framework::passwords::generic_password(opts)
             .is_ok_and(|v| v == fake.as_bytes());
         let deleted = perform_for(&service, Request::Delete);
         assert_eq!(saved, Status::Present);
+        assert_eq!(second, Status::Exists);
         assert!(matches);
         assert_eq!(deleted, Status::Deleted);
         assert_eq!(perform_for(&service, Request::Check), Status::Empty);

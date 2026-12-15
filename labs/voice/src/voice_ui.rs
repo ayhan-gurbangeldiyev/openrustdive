@@ -77,17 +77,24 @@ impl Canvas<'_> {
             480.,
         );
         if live {
-            self.primary("Oturumu durdur", END, self.frame(263., 351., 247., 36.));
+            self.voice_button(
+                "Oturumu durdur",
+                END,
+                self.frame(34., 348., 476., 42.),
+                true,
+            );
         } else {
-            self.button(
+            self.voice_button(
                 "Bağlantıyı test et",
                 CHECK_LIVE,
-                self.frame(31., 351., 178., 36.),
+                self.frame(34., 348., 188., 42.),
+                false,
             );
-            self.primary(
+            self.voice_button(
                 "Onayla ve mikrofonu aç",
                 BEGIN,
-                self.frame(218., 351., 292., 36.),
+                self.frame(234., 348., 276., 42.),
+                true,
             );
         }
     }
@@ -188,9 +195,11 @@ impl Controller {
                 label(
                     LEVEL,
                     &format!(
-                        "Ses seviyesi   {}   ·   {} yanıt",
-                        "▮".repeat((n / 900).min(18)),
-                        state.replies.load(Ordering::Relaxed)
+                        "{}   ·   {} yanıt   ·   Tampon {} ms   ·   {} boşalma",
+                        "▮".repeat((n / 1500).min(9)),
+                        state.replies.load(Ordering::Relaxed),
+                        state.wait_ms.load(Ordering::Relaxed),
+                        state.gaps.load(Ordering::Relaxed)
                     ),
                 );
             }

@@ -48,3 +48,11 @@ The microphone streams continuously during a conversation, including ambient sou
 Review gates include native voice and consent tests, permission loss, denial and disconnect evidence, stable signing and independent security review. No distribution or automatic actions. A future screen milestone should begin with an explicit, user-selected test window and on-device preview without cloud upload. External actions require separate authorization, safety validation and a global stop.
 
 See the [provider and identity plan](PROVIDERS.md) for contributor milestones.
+
+## Playback timing and key protection
+
+Run `cargo test --locked uneven_network_trace -- --nocapture` to compare immediate playback and the 60 ms reserve on the same synthetic trace. The six 20 ms blocks arrive at 0, 40, 40, 80, 80 and 100 ms. With 10 ms device callbacks, immediate playback produced 20 ms of silence inside the response. The staged player started at 40 ms and produced no internal silence at 24, 44.1 and 48 kHz. This measures queue behavior only. The simulation does not measure network, model or hardware latency.
+
+The player linearly interpolates between source samples. Short replies drain at turn completion. After the first packet, a partial buffer starts after up to 80 ms plus callback scheduling. Interruption invalidates the current chunk and staged samples. The live UI reports local prefill wait and queue depletion events during a server turn. Those events can include late turn markers. No audio is written to disk. Bluetooth routing, echo and long gaps still require real-device testing.
+
+Saving uses add-only Keychain storage. An existing item requires explicit local removal before replacement. A masked field cannot erase the system clipboard or its history. Revoke a disclosed key at the provider before any further use. Rebuilding an ad-hoc signed app may trigger a fresh Keychain or microphone authorization prompt.

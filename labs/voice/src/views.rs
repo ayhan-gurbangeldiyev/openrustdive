@@ -89,6 +89,50 @@ impl Canvas<'_> {
         self.root.addSubview(&b);
         b
     }
+    pub fn voice_button(
+        &self,
+        title: &str,
+        tag: isize,
+        frame: NSRect,
+        primary: bool,
+    ) -> Retained<NSButton> {
+        let ws = NSWorkspace::sharedWorkspace();
+        let ui = self.owner.ui();
+        let radius = frame.size.height * 0.5;
+        let tint = if tag == voice_ui::END {
+            NSColor::systemRedColor()
+        } else {
+            amber()
+        };
+        let strong = ws.accessibilityDisplayShouldIncreaseContrast();
+        if !strong
+            && !ui.export
+            && !ui.solid
+            && !ui.legacy
+            && !ws.accessibilityDisplayShouldReduceTransparency()
+            && objc2::available!(macos = 26.0)
+        {
+            let lens =
+                NSGlassEffectView::initWithFrame(NSGlassEffectView::alloc(self.owner.mtm()), frame);
+            lens.setCornerRadius(radius);
+            if primary {
+                lens.setTintColor(Some(&tint.colorWithAlphaComponent(0.48)));
+            }
+            self.root.addSubview(&lens);
+        } else {
+            self.tile(frame, radius, &NSColor::controlBackgroundColor());
+            if primary {
+                self.tile(frame, radius, &tint.colorWithAlphaComponent(0.26));
+            }
+        }
+        let b = self.button(title, tag, frame);
+        b.setBordered(strong);
+        b.setFont(Some(&NSFont::systemFontOfSize_weight(
+            13.,
+            if primary { 0.38 } else { 0.17 },
+        )));
+        b
+    }
     pub fn primary(&self, title: &str, tag: isize, frame: NSRect) {
         self.tile(
             frame,

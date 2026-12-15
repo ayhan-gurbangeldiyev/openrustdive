@@ -1,10 +1,7 @@
 //! Core Audio streams. No file or network operations in the callbacks.
 use super::voice::{Result, Shared};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
-};
+use std::sync::{Arc, atomic::Ordering};
 use tokio::sync::mpsc;
 
 pub const FRAME: usize = 320;
@@ -51,57 +48,101 @@ impl Downmix {
     }
 }
 
+// Gemini returns mono PCM at 24 kHz. Keep a small reserve across uneven
+// deliveries. Do not grow the staging buffer on the output thread.
+const SOURCE: u32 = 24_000;
+const RESERVE: usize = 24 * 60;
 struct Player {
     queue: mpsc::Receiver<Playback>,
     current: std::vec::IntoIter<i16>,
+    pending: std::collections::VecDeque<i16>,
     generation: usize,
     phase: u32,
-    sample: f32,
+    running: bool,
+    waited: usize,
+    target: usize,
 }
 impl Player {
     fn new(queue: mpsc::Receiver<Playback>) -> Self {
         Self {
             queue,
             current: Vec::new().into_iter(),
+            pending: std::collections::VecDeque::with_capacity(RESERVE + 2),
             generation: 0,
             phase: 0,
-            sample: 0.,
+            running: false,
+            waited: 0,
+            target: RESERVE,
         }
     }
-    fn render(
-        &mut self,
-        output: &mut [f32],
-        channels: usize,
-        rate: u32,
-        epoch: &AtomicUsize,
-        stop: &AtomicBool,
-    ) {
+    fn fill(&mut self, limit: usize) {
+        while self.pending.len() < limit {
+            if self.current.len() == 0 {
+                let Ok((id, data)) = self.queue.try_recv() else {
+                    break;
+                };
+                if id != self.generation {
+                    continue;
+                }
+                self.current = data.into_iter();
+            }
+            let take = (limit - self.pending.len()).min(self.current.len());
+            self.pending.extend(self.current.by_ref().take(take));
+        }
+    }
+    fn render(&mut self, output: &mut [f32], channels: usize, rate: u32, state: &Shared) {
         output.fill(0.);
-        if stop.load(Ordering::Acquire) {
+        if state.stop.load(Ordering::Acquire) {
             return;
         }
-        let generation = epoch.load(Ordering::Acquire);
-        if self.generation != generation {
+        let epoch = state.epoch.load(Ordering::Acquire);
+        if self.generation != epoch {
+            self.pending.clear();
             self.current = Vec::new().into_iter();
-            self.generation = generation;
+            self.generation = epoch;
             self.phase = 0;
+            self.running = false;
+            self.waited = 0;
+        }
+        if !self.running {
+            self.fill(self.target.max(2));
+            if self.pending.is_empty() {
+                return;
+            }
+            // Flush short replies on completion. Bound startup even if the
+            // server delays its turnComplete event.
+            if self.pending.len() < self.target
+                && state.speaking.load(Ordering::Acquire)
+                && self.waited * 1000 < rate as usize * 80
+            {
+                self.waited += output.len() / channels;
+                return;
+            }
+            state
+                .wait_ms
+                .store(self.waited * 1000 / rate as usize, Ordering::Relaxed);
+            self.waited = 0;
+            self.running = true;
         }
         for frame in output.chunks_exact_mut(channels) {
-            if self.phase < 24000 {
-                while self.current.len() == 0 {
-                    let Ok((id, data)) = self.queue.try_recv() else {
-                        return;
-                    };
-                    if id == generation {
-                        self.current = data.into_iter();
-                    }
-                }
-                self.sample = self.current.next().unwrap_or_default() as f32 / 32768.;
+            if self.pending.len() < 2 {
+                self.fill(RESERVE)
             }
-            frame.fill(self.sample);
-            self.phase += 24000;
+            let Some(&a) = self.pending.front() else {
+                if state.speaking.load(Ordering::Acquire) {
+                    state.gaps.fetch_add(1, Ordering::Relaxed);
+                }
+                self.running = false;
+                self.phase = 0;
+                return;
+            };
+            let b = self.pending.get(1).copied().unwrap_or(a);
+            let t = self.phase as f32 / rate as f32;
+            frame.fill((a as f32 + t * (b as f32 - a as f32)) / 32768.);
+            self.phase += SOURCE;
             if self.phase >= rate {
                 self.phase -= rate;
+                self.pending.pop_front();
             }
         }
     }
@@ -168,9 +209,7 @@ pub fn streams(
     let output = speaker
         .build_output_stream(
             &output.config(),
-            move |data: &mut [f32], _| {
-                player.render(data, channels, rate, &state.epoch, &state.stop)
-            },
+            move |data: &mut [f32], _| player.render(data, channels, rate, &state),
             fail(),
             None,
         )
@@ -198,17 +237,67 @@ mod tests {
         tx.try_send((0, vec![900; 12])).unwrap();
         tx.try_send((0, vec![800; 12])).unwrap();
         let mut p = Player::new(rx);
-        let epoch = AtomicUsize::new(0);
-        let stopped = AtomicBool::new(false);
+        let state = Shared::default();
         let mut out = [0.; 8];
-        p.render(&mut out, 2, 48000, &epoch, &stopped);
+        p.render(&mut out, 2, 48000, &state);
         assert!(out[0] > 0.);
-        epoch.store(1, Ordering::Release);
-        p.render(&mut out, 2, 48000, &epoch, &stopped);
+        state.epoch.store(1, Ordering::Release);
+        p.render(&mut out, 2, 48000, &state);
         assert_eq!(out, [0.; 8]);
         tx.try_send((1, vec![700; 12])).unwrap();
-        stopped.store(true, Ordering::Release);
-        p.render(&mut out, 2, 48000, &epoch, &stopped);
+        state.stop.store(true, Ordering::Release);
+        p.render(&mut out, 2, 48000, &state);
         assert_eq!(out, [0.; 8]);
+    }
+
+    #[test]
+    fn uneven_network_trace() {
+        // Six 20 ms blocks. Delay blocks 2 and 4 by 20 ms.
+        for rate in [24000, 44100, 48000] {
+            for target in [0, RESERVE] {
+                let (tx, rx) = mpsc::channel(12);
+                let mut player = Player::new(rx);
+                player.target = target;
+                let state = Shared::default();
+                state.speaking.store(true, Ordering::Release);
+                let mut out = vec![0.; rate as usize / 100];
+                let mut first = None;
+                let mut lost = 0;
+                let mut samples = 0;
+                for tick in 0..24 {
+                    for when in [0, 4, 4, 8, 8, 10] {
+                        if tick == when {
+                            tx.try_send((0, vec![1000; 480])).unwrap();
+                        }
+                    }
+                    if tick == 10 {
+                        state.speaking.store(false, Ordering::Release);
+                    }
+                    player.render(&mut out, 1, rate, &state);
+                    if out[0] > 0. {
+                        first.get_or_insert(tick * 10);
+                        samples += out.len();
+                    } else if first.is_some() && samples < rate as usize * 120 / 1000 {
+                        lost += 10;
+                    }
+                }
+                println!(
+                    "rate={rate} target={}ms start={first:?} gaps={lost}ms",
+                    target / 24
+                );
+                assert_eq!(samples, rate as usize * 120 / 1000);
+                assert_eq!(lost, if target == 0 { 20 } else { 0 });
+                assert_eq!(first, Some(if target == 0 { 0 } else { 40 }));
+            }
+        }
+    }
+    #[test]
+    fn smooth_and_drain_short_turn() {
+        let (tx, rx) = mpsc::channel(1);
+        tx.try_send((0, vec![0, 16384])).unwrap();
+        let mut player = Player::new(rx);
+        let mut out = [0.; 6];
+        player.render(&mut out, 1, 48000, &Shared::default());
+        assert_eq!(out, [0., 0.25, 0.5, 0.5, 0., 0.]);
     }
 }
