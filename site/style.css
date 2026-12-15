@@ -1,6 +1,6 @@
 @font-face {
-    font-family: Inter;
-    src: url(inter.woff2) format("woff2");
+    font-family: "DM Sans";
+    src: url(dm-sans.woff2) format("woff2");
     font-weight: 100 900;
     font-display: swap;
 }
@@ -29,7 +29,7 @@ body {
     color: var(--ink);
     background: var(--paper);
     font:
-        430 16px/1.55 Inter,
+        400 16px/1.55 "DM Sans",
         Arial,
         sans-serif;
     letter-spacing: -0.018em;
