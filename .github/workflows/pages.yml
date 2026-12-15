@@ -31,7 +31,7 @@ jobs:
         include:
           - os: windows-latest
             browser: edge
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             browser: firefox
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -42,7 +42,7 @@ jobs:
       - name: Prepare isolated browser checks
         shell: bash
         run: |
-          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" playwright-core@1.58.2
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" playwright-core@1.66.0
           cp scripts/browser.cjs "$RUNNER_TEMP/"
       - if: matrix.browser == 'firefox'
         run: node "$RUNNER_TEMP/node_modules/playwright-core/cli.js" install firefox

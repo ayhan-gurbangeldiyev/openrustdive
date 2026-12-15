@@ -1,30 +1,42 @@
 // Test-only Playwright is installed in the runner's temporary directory.
 const assert = require("node:assert/strict");
 const { chromium, firefox } = require("playwright-core");
-const { spawn } = require("node:child_process");
-const { cpSync, mkdtempSync } = require("node:fs");
-const { join } = require("node:path");
-const { tmpdir } = require("node:os");
+const { createServer } = require("node:http");
+const { once } = require("node:events");
+const { readFile } = require("node:fs/promises");
+const { extname } = require("node:path");
 
 async function check() {
-    const root = mkdtempSync(join(tmpdir(), "openrustdive-"));
-    cpSync("site", join(root, "openrustdive"), { recursive: true });
-    const server = spawn("python", [
-        "-m",
-        "http.server",
-        "8391",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        root,
-    ]);
-    const base = "http://127.0.0.1:8391/openrustdive/";
+    const types = {
+        ".html": "text/html; charset=utf-8",
+        ".css": "text/css",
+        ".js": "text/javascript",
+        ".webmanifest": "application/manifest+json",
+        ".woff2": "font/woff2",
+        ".webp": "image/webp",
+        ".png": "image/png",
+        ".ico": "image/x-icon",
+    };
+    const server = createServer(async (request, response) => {
+        const match = /^\/openrustdive\/([a-z0-9.-]*)$/.exec(request.url);
+        const name = match && (match[1] || "index.html");
+        try {
+            if (!name || !types[extname(name)]) throw Error("Unknown file");
+            const data = await readFile("site/" + name);
+            response.writeHead(200, { "Content-Type": types[extname(name)] }).end(data);
+        } catch {
+            response.writeHead(404).end();
+        }
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const base = "http://127.0.0.1:" + server.address().port + "/openrustdive/";
     let browser;
     try {
         browser =
             process.argv[2] === "firefox"
                 ? await firefox.launch()
-                : await chromium.launch({ channel: "msedge" });
+                : await chromium.launch({ channel: process.argv[2] === "edge" ? "msedge" : "chrome" });
         for (const width of [390, 1280]) {
             for (const colorScheme of ["light", "dark"]) {
                 const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme });
@@ -64,7 +76,7 @@ async function check() {
             }
         }
     } finally {
-        server.kill();
+        server.close();
         await browser?.close();
     }
 }
