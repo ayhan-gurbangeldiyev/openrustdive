@@ -1,0 +1,19 @@
+/* Film canvas uses the website illustrations. Time in seconds comes from render-teaser.cjs. */
+body{overflow:hidden}
+#film{width:100vw;height:100vh;background:radial-gradient(ellipse at 50% 36%,#fffef9,#ffecd9);position:relative;overflow:hidden;isolation:isolate;text-align:center}
+#film .landscape{inset:-20% -30% -22%;mask-image:linear-gradient(transparent,#000 54%);opacity:.96}
+#film .showcase{position:absolute;inset:0;padding:0;margin:0}
+#film .stage{width:100%;margin:0;position:absolute;top:26%}
+#film .preview-tools{display:none}
+#caption,#card{position:absolute;width:100%;font-size:7vw;letter-spacing:-.065em;font-weight:670;top:7%;line-height:1.1}
+#card{top:46%;font-size:6.4vw}
+#card p{font:italic 3.5vw/1.2 Georgia,serif;letter-spacing:-.04em;color:#8f380e;margin-top:1.5vw}
+#card small{display:block;font-size:1.48vw;letter-spacing:.025em;margin-top:3vw;font-weight:600}
+#tag{position:absolute;top:4%;left:3%;font-size:1.22vw;font-weight:700;color:#773e20;letter-spacing:.01em}
+#film .emblem{animation:none}
+#film .pointer{animation:none}
+#film .capsule,#film .emblem,#film .glass{transform-origin:center}
+#film .glass{animation:none}
+#film .stage .states span{animation:none}
+#film .stage *{animation-play-state:paused}
+#film .stage .emblem:after{animation-play-state:paused}

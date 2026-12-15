@@ -20,6 +20,14 @@
   <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml"><img src="https://github.com/ayhan-gurbangeldiyev/openrustdive/actions/workflows/pages.yml/badge.svg?branch=main" alt="Website workflow on main"></a>
 </p>
 
+**Speak. See. Act. At Rust speed.**
+
+<details><summary>Watch the 20-second concept preview · simulated interactions</summary>
+
+![OpenRustDive voice and workspace concept](branding/teaser.webp)
+
+</details>
+
 **OpenRustDive** is an early-stage open-source project exploring voice, screen understanding and user-approved computer control in Rust.
 
 
@@ -38,7 +46,7 @@ A task as simple as moving a date from a message into a calendar can span severa
 - **Act** — Review a proposed action before permitted mouse, keyboard or application automation.
 - Explore reusable workflows learned with consent, local and cloud models, MCP tools and cross-device tasks.
 
-No platform currently supports agent automation. We plan to explore Windows, Linux and macOS first, then Android, iOS and iPadOS within each platform’s permission limits. CI targets desktop Rust builds only.
+The current development cycle targets Apple Silicon macOS only. Other platforms are deferred. The [read-only AX lab](https://github.com/ayhan-gurbangeldiyev/openrustdive/pull/6) is under review. The [film and rendering instructions](motion/README.md) illustrate planned interactions.
 
 ## Build from source
 

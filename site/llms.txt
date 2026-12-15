@@ -2,7 +2,7 @@
 
 > Speak. See. Act. An independent open-source Rust project exploring computer use through voice, screen understanding and user-approved actions.
 
-Founder, creator and lead maintainer: Ayhan Gurbangeldiyev. The current workspace exposes a version string and a smoke test. No runnable agent, screen capture, microphone access, desktop automation, release or benchmark is available. Desktop targets and model integrations are proposals. Original project code is available under MIT OR Apache-2.0.
+Founder, creator and lead maintainer: Ayhan Gurbangeldiyev. The current workspace exposes a version string and a smoke test. No runnable agent, screen capture, microphone access, desktop automation, release or agent benchmark is available. Development focuses on Apple Silicon macOS. The read-only helper benchmark covers one synthetic label. Model integration is planned. Original project code is available under MIT OR Apache-2.0.
 
 ## Primary sources
 
