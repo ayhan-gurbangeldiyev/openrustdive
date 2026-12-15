@@ -46,3 +46,5 @@ The secure field writes to a dedicated non-synchronizing Keychain item. Only an 
 The microphone streams continuously during a conversation, including ambient sound and silence. Google detects turn boundaries. PCM input is mono 16 kHz in 20 ms chunks. Responses use 24 kHz PCM. A server interruption invalidates queued playback. Local echo cancellation is pending. No intentional local recordings or transcripts. Provider retention and charges depend on the project. The five-minute session timer is not a spending cap. Stop cannot recall transmitted data or preempt a blocking OS dialog. There is no automatic reconnect. Closing or minimizing the window requests cancellation.
 
 Review gates include native voice and consent tests, permission loss, denial and disconnect evidence, stable signing and independent security review. No distribution or automatic actions. A future screen milestone should begin with an explicit, user-selected test window and on-device preview without cloud upload. External actions require separate authorization, safety validation and a global stop.
+
+See the [provider and identity plan](PROVIDERS.md) for contributor milestones.

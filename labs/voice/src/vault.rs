@@ -35,7 +35,7 @@ impl Status {
         match self {
             Self::Unchecked => "Kayıtlı anahtar varsa önce Anahtar Zinciri’ni kontrol et.",
             Self::Busy => "Anahtar Zinciri bekleniyor…",
-            Self::Present => "✓ Anahtar bu Mac’te kayıtlı. Google henüz doğrulamadı.",
+            Self::Present => "✓ Anahtar kayıtlı. Şimdi bağlantıyı test edebilirsin.",
             Self::Empty => "Kayıt bulunamadı. Anahtarı yapıştır ve kaydet.",
             Self::ConfirmDelete => "Yerel kopya silinsin mi? Google anahtarı etkin kalır.",
             Self::Failed => "Kayıt doğrulanamadı. Anahtar Zinciri erişimini kontrol et.",
@@ -249,6 +249,6 @@ mod tests {
         }
         assert!(valid("synthetic_token-for-ui-only"));
         assert!(!valid(&"x".repeat(513)));
-        assert!(Status::Present.label().contains("henüz doğrulamadı"));
+        assert!(Status::Present.label().contains("kayıtlı"));
     }
 }

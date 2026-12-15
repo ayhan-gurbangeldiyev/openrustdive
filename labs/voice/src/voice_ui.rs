@@ -105,17 +105,30 @@ impl Controller {
     }
     pub fn begin_voice(&self, mode: voice::Mode) {
         let ui = self.ui();
-        if ui.test_mode || ui.page.get() != PAGE || !ui.window.isKeyWindow() || self.voice_active()
+        if ui.test_mode
+            || ui.page.get() != PAGE
+            || !ui.window.isVisible()
+            || ui.window.isMiniaturized()
+            || self.voice_active()
         {
             return;
         }
         let voice = &ui.voice;
+        if mode == voice::Mode::Talk && !ui.window.isKeyWindow() {
+            voice
+                .message
+                .set(Some("Pencereyi öne al ve mikrofonu tekrar onayla."));
+            self.show_page(PAGE);
+            return;
+        }
         voice.attempted.set(true);
         match voice::Session::start(mode) {
             Ok(session) => {
-                voice
-                    .message
-                    .set(Some("İzin ve bağlantı kontrol ediliyor…"));
+                voice.message.set(Some(if mode == voice::Mode::Check {
+                    "Google bağlantısı deneniyor. Mikrofon kapalı."
+                } else {
+                    "İzin ve bağlantı kontrol ediliyor…"
+                }));
                 voice.session.replace(Some(session));
                 self.show_page(PAGE);
                 self.refresh_voice();

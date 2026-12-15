@@ -64,7 +64,7 @@ impl Canvas<'_> {
         self.label(state.label(), 45., 249., 457., 14., 0.31);
         self.detail(
             if present {
-                "Sohbeti açmak mikrofonu başlatmaz."
+                "Türkçe sohbet → Bağlantıyı test et. Mikrofon kapalı kalır."
             } else {
                 "Alan kayıttan sonra temizlenir. Kaydetmek eski kaydı değiştirir."
             },

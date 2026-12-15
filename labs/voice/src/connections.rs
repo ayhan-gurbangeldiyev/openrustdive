@@ -91,7 +91,7 @@ impl Canvas<'_> {
                 self.label("Gemini Live", 90., 87., 267., 16., 0.28);
                 self.detail(
                     if saved {
-                        "Key saved   ·   Voice available"
+                        "Key saved   ·   Test connection"
                     } else {
                         "Personal API key   ·   Turkish voice"
                     },
