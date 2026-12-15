@@ -2,7 +2,7 @@
 
 ## Two official variants
 
-- **App Icon** — [Original 1254 × 1254 PNG](../branding/OpenRustDiveLogo.png). Keep the frosted white and peach rounded square and the entire emblem. Use this opaque master and its [1024 px export](../branding/app-icon-1024.png) for future macOS, Windows and Linux packaging. Native bundles are not included.
+- **App Icon** — [Original 1254 × 1254 PNG](../branding/OpenRustDiveLogo.png). Keep the frosted white and peach rounded square and the entire emblem. Use this opaque master and its [1024 px export](../branding/app-icon-1024.png) for local macOS packaging and future Windows and Linux packaging. Generated bundles stay outside Git.
 - **Framed Brand Logo** — [1254 × 1254 RGBA PNG](../branding/OpenRustDiveLogo-transparent.png). Only the area outside the rounded square is transparent. Keep the frosted white frame, peach glass, all five holes, gear teeth, central cursor, gradients and highlights. The emblem stays inside its frame in every use.
 
 ## Web and GitHub exports

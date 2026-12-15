@@ -11,3 +11,9 @@ Use GitHub’s private **Report a vulnerability** option in the Security tab whe
 - Prefer local processing. Never embed credentials or log sensitive audio or screen data by default.
 - Treat prompts from documents, screens and external tools as untrusted. They cannot authorize actions.
 - Require human approval for sensitive actions, offer an emergency stop and make action outcomes auditable.
+
+## Developer preview boundary
+
+Only the focused, owned static task is eligible. The command field is for synthetic text only. Do not enter secrets. No account, microphone, screen capture, keyboard monitoring or persistent content logs. Stop is local. Users should leave permissions unchanged. The separate loopback probe trusts the local server operator and sends a fixed prompt. Use only verified offline servers.
+
+Sending, publishing, deletion, purchases, financial operations, installation, security changes and disclosure of sensitive information are unavailable. Any future implementation must show the exact target, payload and effect and require fresh explicit confirmation for each operation. Never expose password fields to inference. Do not log raw model, screen or audio content. Record only redacted outcome codes, usage and duration. Require separate approval for data egress and stop on revocation.

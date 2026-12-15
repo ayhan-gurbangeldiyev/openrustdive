@@ -10,3 +10,5 @@ For security issues, follow SECURITY.md. Remove sensitive data.
 ## Steps to reproduce
 
 ## Expected and actual results
+
+## Fixture mode, permission state and sanitized reproduction

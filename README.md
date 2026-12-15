@@ -25,7 +25,13 @@
 
 **Founder, Creator, and Lead Maintainer** · [Ayhan Gurbangeldiyev](https://github.com/ayhan-gurbangeldiyev)
 
-Today the workspace contains a metadata-only Rust library and a smoke test. There is no runnable agent, device access, model integration or stable release.
+**Your computer. Your models. Your control.**
+
+The Apple Silicon developer preview lets you inspect and approve a change to one sample task. Run `cargo run --locked -p openrustdive` on a Mac with rustup and Xcode Command Line Tools. Preview **complete task**, then choose **Apply once** or **Stop**. No account or system access grants required.
+
+[Local package and test guide](docs/release-preview.md) · [Measurements](docs/BENCHMARKS.md) · [Provider status](docs/provider-compatibility.md) · [Governance](GOVERNANCE.md)
+
+The desktop is offline. An optional command tests a local model with synthetic text only. Voice, screen capture and external actions are planned. No public binary release.
 
 ## Why build it?
 
@@ -38,7 +44,7 @@ A task as simple as moving a date from a message into a calendar can span severa
 - **Act** — Review a proposed action before permitted mouse, keyboard or application automation.
 - Explore reusable workflows learned with consent, local and cloud models, MCP tools and cross-device tasks.
 
-No platform currently supports agent automation. We plan to explore Windows, Linux and macOS first, then Android, iOS and iPadOS within each platform’s permission limits. CI targets desktop Rust builds only.
+Apple Silicon macOS comes first. Windows is in research. Linux and mobile support remain exploratory. CI covers builds and tests on desktop hosts.
 
 ## Build from source
 
@@ -54,7 +60,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 
 ## Design and privacy
 
-The [preliminary architecture](docs/ARCHITECTURE.md) separates observation, model proposals, authorization and execution. We plan to process data locally where practical, keep model choice open and require consent before sharing data with a cloud provider. Screen content is untrusted. Sensitive actions need human approval and users must be able to stop automation.
+The [architecture](docs/ARCHITECTURE.md) separates observation, model proposals, authorization and execution. We plan to process data locally where practical, keep model choice open and require consent before sharing data with a cloud provider. Screen content is untrusted. Sensitive actions need human approval and users must be able to stop automation.
 
 ## Participate
 
@@ -64,4 +70,4 @@ Read the [roadmap](docs/ROADMAP.md), [contribution guide](CONTRIBUTING.md), [con
 
 Choose either the [MIT License](LICENSE-MIT) or [Apache License 2.0](LICENSE-APACHE) for original project code.
 
-OpenRustDive is independent of MyPrim, OpenAI, the Rust Project and the Rust Foundation. Rust identifies the programming language used here.
+OpenRustDive is independent of Apple, MyPrim, OpenAI, the Rust Project and the Rust Foundation. Rust identifies the programming language used here.

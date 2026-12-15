@@ -10,3 +10,5 @@ about: Discuss a use case or design change
 ## Permissions, privacy and risks
 
 ## How to verify the change
+
+## Acceptance criteria, denial tests and rollback
