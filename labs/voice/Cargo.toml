@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "amber-demo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+security-framework = "3.7"
+zeroize = "1.9"
+serde_json = "1.0"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSGeometry", "NSString", "NSData", "NSDate", "NSRunLoop", "NSValue",
+    "NSNotification", "NSDictionary", "NSArray", "NSTimer"
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityConstants",
+    "NSAccessibilityProtocols", "NSApplication", "NSAnimationContext", "NSAppearance", "NSBezierPath",
+    "NSBitmapImageRep", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSColor",
+    "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGlassEffectView", "NSGradient", "NSGraphicsContext", "NSGraphics", "NSImage",
+    "NSImageRep", "NSImageView", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder",
+    "NSRunningApplication", "NSStatusBar", "NSStatusBarButton", "NSSecureTextField", "NSStatusItem", "NSPasteboard", "NSScreen", "NSText", "NSTextField", "NSView",
+    "NSVisualEffectView", "NSWindow", "NSWorkspace"
+] }
+base64 = "0.22"
+cpal = "0.16"
+futures-util = {version="0.3", default-features=false, features=["sink","std"]}
+tokio = {version="1", features=["rt","macros","net","time","sync"]}
+tokio-tungstenite = {version="0.28", features=["native-tls"]}
+block2 = "0.6"
+objc2-av-foundation = {version="0.3.2", default-features=false, features=["std","AVCaptureDevice","AVMediaFormat","block2"]}

@@ -1,0 +1,189 @@
+use super::*;
+use std::sync::atomic::Ordering;
+pub const PAGE: isize = 39;
+pub const BEGIN: isize = 92;
+pub const CHECK_LIVE: isize = 94;
+pub const END: isize = 93;
+const STATUS: isize = 302;
+const LEVEL: isize = 303;
+#[derive(Default)]
+pub struct VoiceUi {
+    session: RefCell<Option<voice::Session>>,
+    message: Cell<Option<&'static str>>,
+    pub attempted: Cell<bool>,
+}
+impl Canvas<'_> {
+    pub fn voice_page(&self) {
+        let voice = &self.owner.ui().voice;
+        self.button("‹  Gemini", vault::GEMINI, self.frame(18., 15., 106., 32.))
+            .setBordered(false);
+        self.label("Gemini 4 Live", 193., 17., 220., 21., 0.3);
+        self.line(24., 60., 496.);
+        let live = voice.session.borrow().is_some();
+        self.provider_icon("Gemini Live", "mic.fill", 35., 83., 40.);
+        self.label("Türkçe sesli sohbet", 89., 80., 390., 20., 0.26);
+        self.detail(
+            "Mikrofon ve sesli yanıt   ·   En fazla 5 dakika",
+            90.,
+            109.,
+            400.,
+        );
+        self.tile(
+            self.frame(32., 149., 480., 76.),
+            16.,
+            &amber().colorWithAlphaComponent(0.13),
+        );
+        self.label(
+            voice
+                .message
+                .get()
+                .unwrap_or("Hazır olduğunda oturumu başlat."),
+            48.,
+            161.,
+            449.,
+            14.,
+            0.28,
+        )
+        .setTag(STATUS);
+        self.detail(
+            "Kulaklık önerilir. Pencereyi kapatmak oturumu durdurur.",
+            48.,
+            192.,
+            448.,
+        )
+        .setTag(LEVEL);
+        self.detail(
+            "Açıkken ortam sesi dahil tüm mikrofon sesi Google’a gönderilir.",
+            35.,
+            242.,
+            480.,
+        );
+        self.detail(
+            "Ücret uygulanabilir. Ücretsiz katmanda içerik ürün geliştirmede",
+            35.,
+            265.,
+            480.,
+        );
+        self.detail(
+            "kullanılabilir. Bu deneme için ücretsiz proje ve örnek veri kullan.",
+            35.,
+            284.,
+            480.,
+        );
+        self.detail(
+            "Bağlantı testi Google’a bağlanır. Mikrofonu açmaz.",
+            35.,
+            311.,
+            480.,
+        );
+        if live {
+            self.primary("Oturumu durdur", END, self.frame(263., 351., 247., 36.));
+        } else {
+            self.button(
+                "Bağlantıyı test et",
+                CHECK_LIVE,
+                self.frame(31., 351., 178., 36.),
+            );
+            self.primary(
+                "Onayla ve mikrofonu aç",
+                BEGIN,
+                self.frame(218., 351., 292., 36.),
+            );
+        }
+    }
+}
+impl Controller {
+    pub fn stop_voice(&self) {
+        let voice = &self.ui().voice;
+        if let Some(session) = voice.session.borrow_mut().as_mut() {
+            session.stop();
+            voice.message.set(Some("Durduruluyor…"))
+        }
+    }
+    pub fn voice_active(&self) -> bool {
+        self.ui().voice.session.borrow().is_some()
+    }
+    pub fn begin_voice(&self, mode: voice::Mode) {
+        let ui = self.ui();
+        if ui.test_mode || ui.page.get() != PAGE || !ui.window.isKeyWindow() || self.voice_active()
+        {
+            return;
+        }
+        let voice = &ui.voice;
+        voice.attempted.set(true);
+        match voice::Session::start(mode) {
+            Ok(session) => {
+                voice
+                    .message
+                    .set(Some("İzin ve bağlantı kontrol ediliyor…"));
+                voice.session.replace(Some(session));
+                self.show_page(PAGE);
+                self.refresh_voice();
+            }
+            Err(msg) => {
+                voice.message.set(Some(msg));
+                self.show_page(PAGE);
+            }
+        }
+    }
+    pub fn refresh_voice(&self) {
+        let ui = self.ui();
+        let voice = &ui.voice;
+        let visible = ui.window.isVisible() && ui.page.get() == PAGE && !ui.window.isMiniaturized();
+        if !visible {
+            self.stop_voice()
+        }
+        let Some(session) = voice.session.take() else {
+            return;
+        };
+        if session.task.is_finished() {
+            let check =
+                session.mode == voice::Mode::Check && !session.state.stop.load(Ordering::Acquire);
+            voice.message.set(Some(match session.task.join() {
+                Ok(Ok(())) if check => "✓ Gemini Live bağlantısı kuruldu. Mikrofon kapalı.",
+                Ok(Ok(())) => "Oturum durdu. Mikrofon kapalı.",
+                Ok(Err(msg)) => msg,
+                Err(_) => "Ses işlemi beklenmedik şekilde durdu.",
+            }));
+            if visible {
+                self.show_page(PAGE)
+            }
+            return;
+        }
+        let state = &session.state;
+        if visible && let Some(root) = ui.window.contentView() {
+            let label = |tag, text: &str| {
+                if let Some(field) = root
+                    .viewWithTag(tag)
+                    .and_then(|v| v.downcast::<NSTextField>().ok())
+                {
+                    field.setStringValue(&s(text))
+                }
+            };
+            if state.stop.load(Ordering::Acquire) {
+                label(STATUS, "Durduruluyor…");
+            } else if state.ready.load(Ordering::Acquire) {
+                label(
+                    STATUS,
+                    if state.speaking.load(Ordering::Relaxed) {
+                        "●  Mikrofon açık   ·   Gemini yanıtlıyor"
+                    } else {
+                        "●  Mikrofon açık   ·   Dinliyorum"
+                    },
+                );
+                let n = state.level.load(Ordering::Relaxed);
+                label(
+                    LEVEL,
+                    &format!(
+                        "Ses seviyesi   {}   ·   {} yanıt",
+                        "▮".repeat((n / 900).min(18)),
+                        state.replies.load(Ordering::Relaxed)
+                    ),
+                );
+            }
+        }
+        voice.session.replace(Some(session));
+        // SAFETY: Main-loop selector accepts nil. Only one outstanding refresh per session.
+        unsafe { self.performSelector_withObject_afterDelay(sel!(voiceTick:), None, 0.15) }
+    }
+}
