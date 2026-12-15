@@ -1,0 +1,12 @@
+[package]
+name = "ord-ax-lab"
+version = "0.1.0-alpha.1"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std","NSDate","NSRunLoop","NSGeometry","NSString","NSNotification","NSValue"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std","objc2-core-foundation","NSAccessibility","NSAccessibilityConstants","NSAccessibilityProtocols","NSApplication","NSButton","NSButtonCell","NSCell","NSColor","NSControl","NSEvent","NSFont","NSGraphics","NSImage","NSImageView","NSBox","NSMenu","NSMenuItem","NSResponder","NSRunningApplication","NSText","NSTextField","NSView","NSWindow"] }

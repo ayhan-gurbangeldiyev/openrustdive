@@ -137,6 +137,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ord-ax-lab"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
