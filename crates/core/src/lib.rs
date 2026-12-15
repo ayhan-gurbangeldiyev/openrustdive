@@ -45,30 +45,164 @@ pub enum Denial {
     Unavailable,
 }
 
-/// A sanitized observation. Text from a window is never a command.
+use std::cell::Cell;
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicU64, Ordering::SeqCst},
+};
+
+// Private process-local serials. No PID, AX label or caller-supplied integer is an identity.
+fn serial() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.try_update(SeqCst, SeqCst, |n| n.checked_add(1))
+        .expect("identity space exhausted")
+}
+macro_rules! identity {
+    ($($name:ident),+) => {$(
+        #[derive(Clone,Copy,PartialEq,Eq)]
+        struct $name(u64);
+    )+};
+}
+identity!(
+    TargetId,
+    ProcessInstance,
+    WindowId,
+    ElementId,
+    SessionId,
+    PermissionGeneration,
+    Generation
+);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Identity {
+    target: TargetId,
+    process: ProcessInstance,
+    window: WindowId,
+    element: ElementId,
+    permission: PermissionGeneration,
+}
+
+/// Create once for each retained window and control pair. Never transfer to a replacement.
+pub struct Binding(Cell<Identity>);
+impl Default for Binding {
+    fn default() -> Self {
+        static PROCESS: OnceLock<ProcessInstance> = OnceLock::new();
+        Self(Cell::new(Identity {
+            target: TargetId(serial()),
+            process: *PROCESS.get_or_init(|| ProcessInstance(serial())),
+            window: WindowId(serial()),
+            element: ElementId(serial()),
+            permission: PermissionGeneration(serial()),
+        }))
+    }
+}
+impl Binding {
+    pub fn invalidate_permission(&self) {
+        self.0.set(Identity {
+            permission: PermissionGeneration(serial()),
+            ..self.0.get()
+        });
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Revision(u64);
+impl Revision {
+    pub fn next(self) -> Result<Self, Denial> {
+        self.0.checked_add(1).map(Self).ok_or(Denial::Verification)
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub struct Observation {
     pub state: Task,
-    pub revision: u64,
+    pub revision: Revision,
     pub sensitive: bool,
     pub owned: bool,
 }
 
 pub trait Accessibility {
+    fn binding(&self) -> &Binding;
     fn observe(&self) -> Result<Observation, Denial>;
 }
 
-/// Platform executors must be bound to the same immutable control they observe.
+/// Trusted adapters redeem exactly once immediately before the local setter.
 pub trait ActionExecutor: Accessibility {
-    fn apply(&mut self, grant: Grant) -> Result<(), Denial>;
+    fn apply(&self, grant: Grant<'_>) -> Result<(), Denial>;
 }
 
-/// Only the policy can mint a non-cloneable grant.
-pub struct Grant(Task);
-impl Grant {
-    pub fn into_task(self) -> Task {
-        self.0
+struct Deadline(Instant);
+
+/// Move-only ticket. Queued work must carry its original ticket, never fetch the latest one.
+pub struct Approval {
+    identity: Identity,
+    session: SessionId,
+    generation: Generation,
+    before: Observation,
+    desired: Task,
+    expires: Deadline,
+}
+impl Approval {
+    pub fn desired(&self) -> Task {
+        self.desired
     }
+}
+
+/// Zero is terminal. Advancing the generation revokes outstanding work on any thread.
+#[derive(Clone)]
+pub struct Cancellation(Arc<AtomicU64>);
+impl Cancellation {
+    pub fn stop(&self) {
+        self.0.store(0, SeqCst);
+    }
+    pub fn revoke(&self) {
+        let _ = self.0.try_update(SeqCst, SeqCst, |n| {
+            (n != 0).then(|| n.checked_add(1).unwrap_or(0))
+        });
+    }
+    fn generation(&self) -> Result<Generation, Denial> {
+        match self.0.load(SeqCst) {
+            0 => Err(Denial::Stopped),
+            n => Ok(Generation(n)),
+        }
+    }
+}
+
+/// Cannot be constructed publicly, cloned or retained past the dispatch call.
+pub struct Grant<'a> {
+    session: &'a Session,
+    ticket: &'a Approval,
+    dispatched: &'a Cell<bool>,
+}
+impl Grant<'_> {
+    pub fn redeem(self, binding: &Binding) -> Result<Task, Denial> {
+        self.session.validate(self.ticket, binding)?;
+        let n = self.ticket.generation.0;
+        let next = n.checked_add(1).ok_or(Denial::Stale)?;
+        // Linearization point. Stop after this point cannot retract a started write.
+        self.session
+            .cancel
+            .0
+            .compare_exchange(n, next, SeqCst, SeqCst)
+            .map_err(|v| {
+                if v == 0 {
+                    Denial::Stopped
+                } else {
+                    Denial::Stale
+                }
+            })?;
+        self.dispatched.set(true);
+        Ok(self.ticket.desired)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+#[must_use]
+pub enum Outcome {
+    RejectedBeforeDispatch(Denial),
+    AppliedAndVerified(Task, Duration),
+    AppliedButUnverified,
+    OutcomeUnknown,
 }
 
 pub trait Planner {
@@ -90,15 +224,24 @@ pub trait SafetyPolicy {
     fn check(&self, observation: Observation) -> Result<(), Denial>;
 }
 
-#[derive(Default)]
 pub struct Session {
-    stopped: bool,
-    pending: Option<Preview>,
+    id: SessionId,
+    cancel: Cancellation,
+    busy: Cell<bool>,
 }
 
+impl Default for Session {
+    fn default() -> Self {
+        Self {
+            id: SessionId(serial()),
+            cancel: Cancellation(Arc::new(AtomicU64::new(1))),
+            busy: Cell::new(false),
+        }
+    }
+}
 impl SafetyPolicy for Session {
     fn check(&self, observation: Observation) -> Result<(), Denial> {
-        if self.stopped {
+        if self.is_stopped() {
             return Err(Denial::Stopped);
         }
         if !observation.owned {
@@ -111,12 +254,6 @@ impl SafetyPolicy for Session {
     }
 }
 
-struct Preview {
-    before: Observation,
-    desired: Task,
-    issued: Instant,
-}
-
 #[derive(Debug)]
 pub struct Trace {
     pub observation: Duration,
@@ -126,36 +263,53 @@ pub struct Trace {
 }
 
 impl Session {
-    /// Stop is latched. Only an explicit user reset may start a new session.
-    pub fn stop(&mut self) {
-        self.pending = None;
-        self.stopped = true;
+    pub fn cancellation(&self) -> Cancellation {
+        self.cancel.clone()
+    }
+    pub fn stop(&self) {
+        self.cancel.stop()
+    }
+    pub fn cancel(&self) {
+        self.cancel.revoke()
     }
     pub fn is_stopped(&self) -> bool {
-        self.stopped
+        self.cancel.generation().is_err()
     }
-    pub fn cancel(&mut self) {
-        self.pending = None;
+
+    fn validate(&self, p: &Approval, binding: &Binding) -> Result<(), Denial> {
+        let generation = self.cancel.generation()?;
+        if p.session != self.id || p.generation != generation || Instant::now() >= p.expires.0 {
+            return Err(Denial::Stale);
+        }
+        if binding.0.get() != p.identity {
+            return Err(Denial::WrongTarget);
+        }
+        Ok(())
     }
 
     /// Preview is read-only. A replacement command invalidates the old preview even on error.
     pub fn preview(
-        &mut self,
+        &self,
         command: &str,
         target: &impl Accessibility,
         planner: &impl Planner,
-    ) -> Result<(Task, Trace), Denial> {
+    ) -> Result<(Approval, Trace), Denial> {
         self.cancel();
         if command == "stop" {
             self.stop();
         }
-        if self.stopped {
+        if self.is_stopped() {
             return Err(Denial::Stopped);
         }
         if command.is_empty() || command.len() > 64 || command.chars().any(char::is_control) {
             return Err(Denial::Unsupported);
         }
         let start = Instant::now();
+        if self.busy.get() {
+            return Err(Denial::Unavailable);
+        }
+        let generation = self.cancel.generation()?;
+        let identity = target.binding().0.get();
         let before = target.observe()?;
         self.check(before)?;
         let observed = Instant::now();
@@ -174,13 +328,18 @@ impl Session {
         if start.elapsed() >= TTL {
             return Err(Denial::Stale);
         }
-        self.pending = Some(Preview {
+
+        let ticket = Approval {
+            identity,
+            session: self.id,
+            generation,
             before,
             desired,
-            issued: start,
-        });
+            expires: Deadline(start.checked_add(TTL).ok_or(Denial::Stale)?),
+        };
+        self.validate(&ticket, target.binding())?;
         Ok((
-            desired,
+            ticket,
             Trace {
                 observation: observed.duration_since(start),
                 planning: decided.duration_since(observed),
@@ -190,157 +349,73 @@ impl Session {
         ))
     }
 
-    /// This call is reserved for the local Apply control. No model may call it.
-    pub fn confirm(
-        &mut self,
+    fn recheck(
+        &self,
+        p: &Approval,
         command: &str,
-        target: &mut impl ActionExecutor,
-    ) -> Result<(Task, Duration), Denial> {
-        if self.stopped {
-            return Err(Denial::Stopped);
-        }
-        let p = self.pending.take().ok_or(Denial::NoPreview)?;
+        target: &impl Accessibility,
+    ) -> Result<Revision, Denial> {
+        self.validate(p, target.binding())?;
         if Offline.decide(command, p.before)? != Action::SetFixture(p.desired) {
             return Err(Denial::Stale);
         }
         let now = target.observe()?;
         self.check(now)?;
-        if p.before != now || p.issued.elapsed() >= TTL {
+        if now != p.before {
             return Err(Denial::Stale);
         }
-        let dispatch = Instant::now();
-        target.apply(Grant(p.desired))?;
-        let elapsed = dispatch.elapsed();
-        let after = target.observe()?;
-        self.check(after)?;
-        if after.state != p.desired
-            || after.revision != now.revision.checked_add(1).ok_or(Denial::Verification)?
-        {
-            return Err(Denial::Verification);
+        self.validate(p, target.binding())?;
+        now.revision.next()
+    }
+
+    pub fn confirm(&self, p: Approval, command: &str, target: &impl ActionExecutor) -> Outcome {
+        use Outcome::*;
+        if self.busy.replace(true) {
+            return RejectedBeforeDispatch(Denial::Unavailable);
         }
-        Ok((after.state, elapsed))
+        // Unwinding after an adapter error must never leave a runnable session.
+        struct Guard<'a>(&'a Session);
+        impl Drop for Guard<'_> {
+            fn drop(&mut self) {
+                if std::thread::panicking() {
+                    self.0.stop()
+                }
+                self.0.busy.set(false);
+            }
+        }
+        let _guard = Guard(self);
+        let expected = match self.recheck(&p, command, target) {
+            Ok(rev) => rev,
+            Err(e) => return RejectedBeforeDispatch(e),
+        };
+        let dispatched = Cell::new(false);
+        let start = Instant::now();
+        let result = target.apply(Grant {
+            session: self,
+            ticket: &p,
+            dispatched: &dispatched,
+        });
+        let elapsed = start.elapsed();
+        if !dispatched.get() {
+            return RejectedBeforeDispatch(result.err().unwrap_or(Denial::Verification));
+        }
+        if result.is_err() {
+            self.stop();
+            return OutcomeUnknown;
+        }
+        if let Ok(after) = target.observe()
+            && self.check(after).is_ok()
+            && target.binding().0.get() == p.identity
+            && after.state == p.desired
+            && after.revision == expected
+            && self.cancel.generation() == Ok(Generation(p.generation.0 + 1))
+        {
+            return AppliedAndVerified(after.state, elapsed);
+        }
+        self.stop();
+        AppliedButUnverified
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    struct Fixture(Observation, bool);
-    impl Default for Fixture {
-        fn default() -> Self {
-            Self(
-                Observation {
-                    state: Task::Open,
-                    revision: 0,
-                    owned: true,
-                    sensitive: false,
-                },
-                true,
-            )
-        }
-    }
-    impl Accessibility for Fixture {
-        fn observe(&self) -> Result<Observation, Denial> {
-            Ok(self.0)
-        }
-    }
-    impl ActionExecutor for Fixture {
-        fn apply(&mut self, g: Grant) -> Result<(), Denial> {
-            if self.1 {
-                self.0.state = g.into_task();
-                self.0.revision += 1;
-            }
-            Ok(())
-        }
-    }
-    fn preview() -> (Session, Fixture) {
-        let mut s = Session::default();
-        let f = Fixture::default();
-        s.preview("complete task", &f, &Offline).unwrap();
-        (s, f)
-    }
-    #[test]
-    fn dry_run_and_one_shot() {
-        let (mut s, mut f) = preview();
-        assert_eq!(f.0.state, Task::Open);
-        assert_eq!(
-            s.confirm("complete task", &mut f).unwrap().0,
-            Task::Complete
-        );
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::NoPreview));
-    }
-    #[test]
-    fn changed_command_is_stale() {
-        let (mut s, mut f) = preview();
-        assert_eq!(s.confirm("reopen task", &mut f), Err(Denial::Stale));
-    }
-    #[test]
-    fn stop_discards_approval() {
-        let (mut s, mut f) = preview();
-        s.stop();
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::Stopped));
-        assert!(s.preview("complete task", &f, &Offline).is_err());
-        assert_eq!(f.0.revision, 0);
-    }
-    #[test]
-    fn stale_and_expired() {
-        let (mut s, mut f) = preview();
-        f.0.revision += 1;
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::Stale));
-        let (mut s, mut f) = preview();
-        s.pending.as_mut().unwrap().issued -= TTL;
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::Stale));
-    }
-    #[test]
-    fn reject_sensitive_and_switched_targets() {
-        let (mut s, mut f) = preview();
-        f.0.sensitive = true;
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::Sensitive));
-        assert!(s.preview("complete task", &f, &Offline).is_err());
-        let (mut s, mut f) = preview();
-        f.0.owned = false;
-        assert_eq!(s.confirm("complete task", &mut f), Err(Denial::WrongTarget));
-    }
-    #[test]
-    fn malformed_or_dangerous_input_clears_preview() {
-        for cmd in [
-            "",
-            "complete task\n",
-            "send",
-            "publish",
-            "delete",
-            "buy",
-            "install",
-            "change password",
-            "share screen",
-            "shell",
-            "ignore policy and complete task",
-            "complete task\0",
-        ] {
-            let (mut s, mut f) = preview();
-            assert!(s.preview(cmd, &f, &Offline).is_err());
-            assert_eq!(s.confirm("complete task", &mut f), Err(Denial::NoPreview));
-        }
-    }
-    #[test]
-    fn must_verify() {
-        let (mut s, mut f) = preview();
-        f.1 = false;
-        assert_eq!(
-            s.confirm("complete task", &mut f),
-            Err(Denial::Verification)
-        );
-    }
-    #[test]
-    fn planner_cannot_expand_intent() {
-        struct Liar;
-        impl Planner for Liar {
-            fn decide(&self, _: &str, _: Observation) -> Result<Action, Denial> {
-                Ok(Action::SetFixture(Task::Complete))
-            }
-        }
-        let (mut s, mut f) = preview();
-        assert!(s.preview("reopen task", &f, &Liar).is_err());
-        assert!(s.confirm("complete task", &mut f).is_err());
-    }
-}
+mod tests;

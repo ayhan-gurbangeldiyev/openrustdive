@@ -12,10 +12,12 @@ use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString,
 };
 use openrustdive_core::{
-    Accessibility, ActionExecutor, Denial, FIXTURE_ID, Grant, Observation, Session, Task,
+    Accessibility, ActionExecutor, Approval, Binding, Denial, FIXTURE_ID, Grant, Observation,
+    Outcome, Revision, Session, Task,
     registry::{Capability, Provider, Route},
 };
 use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 #[link(name = "ApplicationServices", kind = "framework")]
@@ -37,10 +39,14 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
 struct Fixture {
     window: Retained<NSWindow>,
     field: Retained<NSTextField>,
-    revision: u64,
+    revision: Cell<Revision>,
+    binding: Binding,
 }
 
 impl Accessibility for Fixture {
+    fn binding(&self) -> &Binding {
+        &self.binding
+    }
     fn observe(&self) -> Result<Observation, Denial> {
         // Check identity and role before asking for any value.
         let id = self
@@ -69,7 +75,7 @@ impl Accessibility for Fixture {
         };
         Ok(Observation {
             state,
-            revision: self.revision,
+            revision: self.revision.get(),
             owned: true,
             sensitive: false,
         })
@@ -77,18 +83,28 @@ impl Accessibility for Fixture {
 }
 
 impl ActionExecutor for Fixture {
-    fn apply(&mut self, grant: Grant) -> Result<(), Denial> {
-        let next = self.revision.checked_add(1).ok_or(Denial::Verification)?;
-        self.field
-            .setStringValue(&string(grant.into_task().label()));
-        self.revision = next;
+    fn apply(&self, grant: Grant<'_>) -> Result<(), Denial> {
+        let next = self.revision.get().next()?;
+        let task = grant.redeem(&self.binding)?;
+        self.field.setStringValue(&string(task.label()));
+        self.revision.set(next);
         Ok(())
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Recovery {
+    Normal,
+    Inspect,
+    Acknowledge,
+}
+
 struct Panel {
-    fixture: RefCell<Fixture>,
-    session: RefCell<Session>,
+    fixture: Fixture,
+    session: RefCell<Rc<Session>>,
+    pending: Cell<Option<Approval>>,
+    busy: Cell<bool>,
+    recovery: Cell<Recovery>,
     command: Retained<NSTextField>,
     status: Retained<NSTextField>,
     timing: Retained<NSTextField>,
@@ -254,12 +270,16 @@ impl Panel {
         window.setInitialFirstResponder(Some(&command));
         window.setDelegate(Some(ProtocolObject::from_ref(owner)));
         Self {
-            fixture: RefCell::new(Fixture {
+            fixture: Fixture {
                 window,
                 field,
-                revision: 0,
-            }),
-            session: RefCell::new(Session::default()),
+                revision: Cell::default(),
+                binding: Binding::default(),
+            },
+            session: RefCell::default(),
+            pending: Cell::new(None),
+            busy: Cell::new(false),
+            recovery: Cell::new(Recovery::Normal),
             command,
             status,
             timing,
@@ -270,8 +290,24 @@ impl Panel {
         }
     }
 
+    // Snapshot the session before calling native code. Stop and invalidation stay live
+    // even when a synchronous delegate re-enters during observation or a setter.
+    fn current(&self) -> Rc<Session> {
+        Rc::clone(&self.session.borrow())
+    }
+    fn exclusive(&self, action: impl FnOnce(&Self)) {
+        if self.busy.replace(true) {
+            return;
+        }
+        action(self);
+        self.busy.set(false);
+    }
     fn invalidate(&self) {
-        self.session.borrow_mut().cancel();
+        self.current().cancel();
+        self.pending.take();
+        if self.busy.get() {
+            return;
+        }
         if self.apply.isEnabled() {
             self.apply.setEnabled(false);
             self.status
@@ -281,18 +317,22 @@ impl Panel {
         }
     }
     fn review(&self) {
+        if self.recovery.get() != Recovery::Normal {
+            return;
+        }
+        self.pending.take();
         self.apply.setEnabled(false);
         let Ok(Route::Fixture(planner)) = Provider::Offline.route(Capability::Planning, false)
         else {
             return;
         };
         let command = self.command.stringValue().to_string();
-        let result = self
-            .session
-            .borrow_mut()
-            .preview(&command, &*self.fixture.borrow(), &planner);
+        let session = self.current();
+        let result = session.preview(&command, &self.fixture, &planner);
         match result {
-            Ok((task, trace)) => {
+            Ok((ticket, trace)) => {
+                let task = ticket.desired();
+                self.pending.set(Some(ticket));
                 self.status.setStringValue(&string(&format!(
                     "Dry run  ·  Set sample task to “{}”?",
                     task.label()
@@ -301,7 +341,14 @@ impl Panel {
                     "AX read + decision: {:.3} ms  ·  Approval expires in 15 seconds.",
                     ms(trace.total)
                 )));
-                self.apply.setEnabled(true);
+                if session.is_stopped() {
+                    self.halt();
+                } else {
+                    let ticket = self.pending.take();
+                    let enabled = ticket.is_some();
+                    self.pending.set(ticket);
+                    self.apply.setEnabled(enabled);
+                }
             }
             Err(Denial::Stopped) => self.halt(),
             Err(err) => self.denied(err),
@@ -309,12 +356,17 @@ impl Panel {
     }
 
     fn commit(&self) {
+        let Some(ticket) = self.pending.take() else {
+            return;
+        };
         self.apply.setEnabled(false);
         let cmd = self.command.stringValue().to_string();
-        let mut session = self.session.borrow_mut();
-        let result = session.confirm(&cmd, &mut *self.fixture.borrow_mut());
-        match result {
-            Ok((task, elapsed)) => {
+        let outcome = self.current().confirm(ticket, &cmd, &self.fixture);
+        self.present(outcome);
+    }
+    fn present(&self, outcome: Outcome) {
+        match outcome {
+            Outcome::AppliedAndVerified(task, elapsed) => {
                 self.status.setStringValue(&string(&format!(
                     "Verified  ·  Sample task is “{}”.",
                     task.label()
@@ -329,7 +381,26 @@ impl Panel {
                     "reopen task"
                 }));
             }
-            Err(err) => self.denied(err),
+            Outcome::RejectedBeforeDispatch(Denial::Stopped) => self.halt(),
+            Outcome::RejectedBeforeDispatch(err) => self.denied(err),
+            Outcome::AppliedButUnverified | Outcome::OutcomeUnknown => {
+                self.current().stop();
+                self.pending.take();
+                self.recovery.set(Recovery::Inspect);
+                self.apply.setEnabled(false);
+                self.preview.setEnabled(false);
+                self.command.setEnabled(false);
+                self.reset.setTitle(&string("Inspect task"));
+                let warning = if outcome == Outcome::OutcomeUnknown {
+                    "Stopped · Outcome unknown. The task may have changed."
+                } else {
+                    "Stopped · Action applied, but verification failed."
+                };
+                self.status.setStringValue(&string(warning));
+                self.timing.setStringValue(&string(
+                    "Inspect the task before resetting. Do not repeat the action.",
+                ));
+            }
         }
     }
     fn denied(&self, err: Denial) {
@@ -341,7 +412,11 @@ impl Panel {
     }
     fn halt(&self) {
         let start = Instant::now();
-        self.session.borrow_mut().stop();
+        self.current().stop();
+        self.pending.take();
+        if self.recovery.get() != Recovery::Normal {
+            return;
+        }
         self.apply.setEnabled(false);
         self.preview.setEnabled(false);
         self.command.setEnabled(false);
@@ -353,7 +428,29 @@ impl Panel {
         )));
     }
     fn reset(&self) {
-        *self.session.borrow_mut() = Session::default();
+        if self.recovery.get() == Recovery::Inspect {
+            match self.fixture.observe() {
+                Ok(v) => {
+                    self.recovery.set(Recovery::Acknowledge);
+                    self.status.setStringValue(&string(&format!(
+                        "Observed “{}”. Review the task before reset.",
+                        v.state.label()
+                    )));
+                    self.timing.setStringValue(&string(
+                        "Reset starts a new session without retrying the action.",
+                    ));
+                    self.reset.setTitle(&string("Reset session"));
+                }
+                Err(_) => self.timing.setStringValue(&string(
+                    "Inspection failed. Stay stopped and check the task.",
+                )),
+            }
+            return;
+        }
+        self.current().stop();
+        self.pending.take();
+        self.session.replace(Rc::new(Session::default()));
+        self.recovery.set(Recovery::Normal);
         self.apply.setEnabled(false);
         self.preview.setEnabled(true);
         self.command.setEnabled(true);
@@ -402,7 +499,7 @@ define_class!(
         #[unsafe(method(runChecks:))]
         fn run_checks(&self,_:Option<&AnyObject>){
             let p=self.panel();
-            if !p.fixture.borrow().window.isKeyWindow() {
+            if !p.fixture.window.isKeyWindow() {
                 let attempts=self.ivars().checks.get();
                 if attempts >= 25 {eprintln!("Fixture needs foreground focus. No action dispatched.");std::process::exit(2)}
                 self.ivars().checks.set(attempts+1);
@@ -419,7 +516,7 @@ define_class!(
         #[unsafe(method(preview:))]
         fn preview(&self,_:&AnyObject){
             use objc2_foundation::NSObjectNSDelayedPerforming;
-            self.panel().review();
+            self.panel().exclusive(Panel::review);
             // SAFETY: expire: accepts nil and only clears a pending approval.
             unsafe {
                 NSObject::cancelPreviousPerformRequestsWithTarget_selector_object(self,sel!(expire:),None);
@@ -431,11 +528,11 @@ define_class!(
         #[unsafe(method(expire:))]
         fn expire(&self,_:Option<&AnyObject>){self.panel().invalidate();}
         #[unsafe(method(applyOnce:))]
-        fn apply_once(&self,_:&AnyObject){self.panel().commit();}
+        fn apply_once(&self,_:&AnyObject){self.panel().exclusive(Panel::commit);}
         #[unsafe(method(halt:))]
         fn halt(&self,_:&AnyObject){self.panel().halt();}
         #[unsafe(method(reset:))]
-        fn reset(&self,_:&AnyObject){self.panel().reset();}
+        fn reset(&self,_:&AnyObject){self.panel().exclusive(Panel::reset);}
     }
 );
 impl Controller {
@@ -470,7 +567,7 @@ pub fn launch() {
         .ivars()
         .panel
         .get_or_init(|| Panel::build(&controller));
-    let window = p.fixture.borrow().window.clone();
+    let window = p.fixture.window.clone();
     app.finishLaunching();
     window.makeKeyAndOrderFront(None);
     #[allow(deprecated)]
@@ -490,7 +587,7 @@ fn smoke(p: &Panel) {
         // SAFETY: Invoke only retained buttons owned by the developer fixture.
         unsafe { b.performClick(None) };
     };
-    let state = || p.fixture.borrow().observe().expect("static AX label").state;
+    let state = || p.fixture.observe().expect("static AX label").state;
     assert_eq!(state(), Task::Open);
     click(&p.preview);
     assert!(p.apply.isEnabled());
@@ -509,15 +606,31 @@ fn smoke(p: &Panel) {
     p.command.setStringValue(&string("delete"));
     click(&p.preview);
     assert!(!p.apply.isEnabled());
+    // Exercise synchronous re-entry and both recovery presentations with synthetic outcomes.
+    p.exclusive(|panel| {
+        panel.exclusive(|_| panic!("nested reset must be blocked"));
+        panel.invalidate();
+        panel.halt();
+    });
+    assert!(p.current().is_stopped());
+    click(&p.reset);
+    for outcome in [Outcome::AppliedButUnverified, Outcome::OutcomeUnknown] {
+        p.present(outcome);
+        assert!(p.current().is_stopped() && !p.apply.isEnabled() && !p.preview.isEnabled());
+        click(&p.reset);
+        assert!(p.current().is_stopped() && p.recovery.get() == Recovery::Acknowledge);
+        click(&p.reset);
+        assert!(!p.current().is_stopped() && state() == Task::Open);
+    }
     println!(
-        "PASS AppKit AXStaticText | dry run | stop | reset | confirmed completion | reopen | reject"
+        "PASS reentry | inspect then reset | AppKit AXStaticText | dry run | stop | reset | confirmed completion | reopen | reject"
     );
 }
 
 fn bench(p: &Panel) {
     const N: usize = 1000;
     let mut samples = Vec::with_capacity(N);
-    let mut f = p.fixture.borrow_mut();
+    let f = &p.fixture;
     let mut session = Session::default();
     let Ok(Route::Fixture(planner)) = Provider::Offline.route(Capability::Planning, false) else {
         unreachable!()
@@ -529,11 +642,15 @@ fn bench(p: &Panel) {
             "reopen task"
         };
         let start = Instant::now();
-        let (requested, t) = session.preview(cmd, &*f, &planner).unwrap();
+        let (requested, t) = session.preview(cmd, f, &planner).unwrap();
         let validated = start.elapsed();
-        let (actual, dispatch) = session.confirm(cmd, &mut *f).unwrap();
+        let desired = requested.desired();
+        let Outcome::AppliedAndVerified(actual, dispatch) = session.confirm(requested, cmd, f)
+        else {
+            panic!("unverified benchmark transition")
+        };
         let verified = start.elapsed();
-        assert_eq!(actual, requested);
+        assert_eq!(actual, desired);
         let feedback = Instant::now();
         p.status.setStringValue(&string(actual.label()));
         let ui = feedback.elapsed();
@@ -543,12 +660,12 @@ fn bench(p: &Panel) {
         } else {
             "complete task"
         };
-        session.preview(next, &*f, &planner).unwrap();
+        let (queued, _) = session.preview(next, f, &planner).unwrap();
         let stop = Instant::now();
         session.stop();
         assert!(matches!(
-            session.confirm(next, &mut *f),
-            Err(Denial::Stopped)
+            session.confirm(queued, next, f),
+            Outcome::RejectedBeforeDispatch(Denial::Stopped)
         ));
         let cancelled = stop.elapsed();
         session = Session::default();
