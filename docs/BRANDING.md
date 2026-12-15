@@ -7,7 +7,9 @@
 
 ## Web and GitHub exports
 
-Downsample the full framed RGBA master for the GitHub README (512 px PNG), navigation and footer (96 px PNG), hero (384, 768 and 1152 px WebP) and browser icons. Preserve the native contour and alpha without a white matte or additional CSS clipping.
+Downsample the full framed RGBA master for navigation and footer (96 px PNG), hero (384, 768 and 1152 px WebP) and browser icons. Preserve the native contour and alpha without a white matte or additional CSS clipping.
+
+The GitHub README uses [light](../branding/readme-light.png) and [dark](../branding/readme-dark.png) covers. Export the website title, tagline and framed cover together on a transparent canvas. Keep controls and live status badges outside the image so links work on GitHub. Refresh both covers when the site artwork changes.
 
 Browser assets live in `site/`. Check the transparent ICO at 16, 32 and 48 px on light and dark backgrounds. Fine details naturally soften at 16 px. The social card places the framed logo on the page background. A true vector edition would require separate artwork and review.
 
