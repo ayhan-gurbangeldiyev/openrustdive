@@ -1,6 +1,7 @@
 use super::*;
 use std::sync::atomic::Ordering;
 pub const PAGE: isize = 39;
+pub const GAME: isize = 95;
 pub const BEGIN: isize = 92;
 pub const CHECK_LIVE: isize = 94;
 pub const END: isize = 93;
@@ -10,6 +11,7 @@ const LEVEL: isize = 303;
 pub struct VoiceUi {
     session: RefCell<Option<voice::Session>>,
     message: Cell<Option<&'static str>>,
+    pub play: Cell<bool>,
     pub attempted: Cell<bool>,
 }
 impl Canvas<'_> {
@@ -21,9 +23,33 @@ impl Canvas<'_> {
         self.line(24., 60., 496.);
         let live = voice.session.borrow().is_some();
         self.provider_icon("Gemini Live", "mic.fill", 35., 83., 40.);
-        self.label("Türkçe sesli sohbet", 89., 80., 390., 20., 0.26);
+        let play = voice.play.get();
+        self.label(
+            if play {
+                "Yıldıza ulaş"
+            } else {
+                "Türkçe sesli sohbet"
+            },
+            89.,
+            80.,
+            269.,
+            20.,
+            0.26,
+        );
+        if !live {
+            self.voice_button(
+                if play { "Sohbete dön" } else { "Sesli oyun" },
+                GAME,
+                self.frame(363., 81., 146., 36.),
+                false,
+            );
+        }
         self.detail(
-            "Mikrofon ve sesli yanıt   ·   En fazla 5 dakika",
+            if play {
+                "Ses metne çevrilir   ·   5 dakika"
+            } else {
+                "Sesli yanıt   ·   En fazla 5 dakika"
+            },
             90.,
             109.,
             400.,
@@ -46,7 +72,11 @@ impl Canvas<'_> {
         )
         .setTag(STATUS);
         self.detail(
-            "Kulaklık önerilir. Pencereyi kapatmak oturumu durdurur.",
+            if play {
+                "“Sağ”, “sol” veya “başa” de. Yalnızca oyun değişir."
+            } else {
+                "Kulaklık önerilir. Pencereyi kapatmak oturumu durdurur."
+            },
             48.,
             192.,
             448.,
@@ -121,7 +151,7 @@ impl Controller {
             return;
         }
         let voice = &ui.voice;
-        if mode == voice::Mode::Talk && !ui.window.isKeyWindow() {
+        if mode != voice::Mode::Check && !ui.window.isKeyWindow() {
             voice
                 .message
                 .set(Some("Pencereyi öne al ve mikrofonu tekrar onayla."));
@@ -177,7 +207,7 @@ impl Controller {
                     .viewWithTag(tag)
                     .and_then(|v| v.downcast::<NSTextField>().ok())
                 {
-                    field.setStringValue(&s(text))
+                    field.setStringValue(&s(language::text(text)))
                 }
             };
             if state.stop.load(Ordering::Acquire) {
@@ -191,17 +221,42 @@ impl Controller {
                         "●  Mikrofon açık   ·   Dinliyorum"
                     },
                 );
-                let n = state.level.load(Ordering::Relaxed);
-                label(
-                    LEVEL,
-                    &format!(
-                        "{}   ·   {} yanıt   ·   Tampon {} ms   ·   {} boşalma",
-                        "▮".repeat((n / 1500).min(9)),
-                        state.replies.load(Ordering::Relaxed),
-                        state.wait_ms.load(Ordering::Relaxed),
-                        state.gaps.load(Ordering::Relaxed)
-                    ),
-                );
+                if let Some(game) = &state.game {
+                    if let Ok(board) = game.try_lock() {
+                        label(LEVEL, board.display());
+                    }
+                } else {
+                    label(
+                        LEVEL,
+                        &format!(
+                            "{} {} ms · {} {} · {} {} ms · {} {}",
+                            if language::turkish() {
+                                "Bağlantı"
+                            } else {
+                                "Setup"
+                            },
+                            state.setup_ms.load(Ordering::Acquire),
+                            state.replies.load(Ordering::Relaxed),
+                            if language::turkish() {
+                                "yanıt"
+                            } else {
+                                "replies"
+                            },
+                            if language::turkish() {
+                                "Tampon"
+                            } else {
+                                "Buffer"
+                            },
+                            state.wait_ms.load(Ordering::Relaxed),
+                            state.gaps.load(Ordering::Relaxed),
+                            if language::turkish() {
+                                "boşalma"
+                            } else {
+                                "gaps"
+                            }
+                        ),
+                    );
+                }
             }
         }
         voice.session.replace(Some(session));

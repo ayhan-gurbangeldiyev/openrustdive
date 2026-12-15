@@ -124,6 +124,19 @@ impl Controller {
                     if export {
                         png(&v, "previews", &format!("{label}-{name}"))
                     }
+                    if page == voice_ui::PAGE {
+                        assert!(v.viewWithTag(voice_ui::GAME).is_some());
+                        u.voice.play.set(true);
+                        let game = self.page_view(page);
+                        u.window.setContentView(Some(&game));
+                        u.window.displayIfNeeded();
+                        assert!(game.viewWithTag(voice_ui::BEGIN).is_some());
+                        assert!(!self.voice_active());
+                        if export {
+                            png(&game, "previews", &format!("{label}-game"));
+                        }
+                        u.voice.play.set(false);
+                    }
                     if page == vault::GEMINI {
                         assert!(
                             v.viewWithTag(vault::FIELD)

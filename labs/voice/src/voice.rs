@@ -1,4 +1,4 @@
-//! One foreground voice session. No tool executor, screen, transcripts or persistent logs.
+//! One foreground voice session. No tool executor, screen or persistent logs. Game fragments are transient.
 use super::{audio, meter, vault};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
@@ -31,6 +31,8 @@ pub struct Shared {
     pub level: AtomicUsize,
     pub wait_ms: AtomicUsize,
     pub gaps: AtomicUsize,
+    pub setup_ms: AtomicUsize,
+    pub game: Option<std::sync::Mutex<crate::game::Trail>>,
     pub ready: AtomicBool,
     pub replies: AtomicUsize,
     pub speaking: AtomicBool,
@@ -39,6 +41,7 @@ pub struct Shared {
 pub enum Mode {
     Check,
     Talk,
+    Game,
 }
 pub struct Session {
     pub mode: Mode,
@@ -54,7 +57,10 @@ impl Session {
         }
     }
     pub fn start(mode: Mode) -> Result<Self> {
-        let state = Arc::new(Shared::default());
+        let state = Arc::new(Shared {
+            game: (mode == Mode::Game).then(Default::default),
+            ..Default::default()
+        });
         let shared = state.clone();
         let (tx, rx) = oneshot::channel();
         let task = std::thread::Builder::new()
@@ -113,9 +119,20 @@ async fn request_permission() -> Result<()> {
     }
     Ok(())
 }
-fn setup() -> Value {
+fn setup(mode: Mode) -> Value {
     let mut message = meter::setup();
     message["setup"]["systemInstruction"] = json!({"parts":[{"text":"Kısa, doğal Türkçe cümlelerle yanıt ver. Yalnızca sesli sohbet ediyorsun. Ekranı göremezsin, uygulama açamazsın ve hiçbir işlem gerçekleştiremezsin."}]});
+    if mode == Mode::Game {
+        message["setup"]["inputAudioTranscription"] = json!({});
+        message["setup"]["systemInstruction"] = json!({"parts":[{"text":"Bu bir sesli oyun. Her turda yalnızca tek, kısa bir Türkçe sözcükle yanıt ver. Sağ, sol veya başa komutunu duyunca Tamam de. Başka sözlere Tekrarla de. Bilgisayarı veya ekranı kontrol edemezsin."}]});
+    }
+    if !crate::language::turkish() {
+        message["setup"]["systemInstruction"]["parts"][0]["text"] = json!(if mode == Mode::Game {
+            "In this voice game, reply only OK to right, left or reset. Otherwise say Repeat. You cannot see or operate the computer."
+        } else {
+            "Reply briefly in natural English. You only have audio. You cannot see or operate the computer."
+        });
+    }
     message
 }
 fn packet(pcm: audio::Samples) -> Message {
@@ -138,6 +155,9 @@ fn process(value: &Value, state: &Shared, tx: &mpsc::Sender<audio::Playback>) ->
     let Some(content) = value.get("serverContent") else {
         return Ok(());
     };
+    if let Some(game) = &state.game {
+        game.lock().map_err(|_| INVALID)?.receive(content);
+    }
     if content["interrupted"] == true {
         state.epoch.fetch_add(1, Ordering::AcqRel);
         state.speaking.store(false, Ordering::Release);
@@ -187,7 +207,7 @@ fn decode(message: Message) -> Result<Option<Value>> {
     }
 }
 async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
-    if mode == Mode::Talk {
+    if mode != Mode::Check {
         request_permission().await?;
     }
     if state.stop.load(Ordering::Acquire) {
@@ -204,6 +224,7 @@ async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
     if state.stop.load(Ordering::Acquire) {
         return Ok(());
     }
+    let started = std::time::Instant::now();
     let mut socket = timeout(Duration::from_secs(15), async {
         let stream = tokio::net::TcpStream::connect(("generativelanguage.googleapis.com", 443))
             .await
@@ -228,7 +249,7 @@ async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
                     _ => "Güvenli bağlantı kurulamadı. Ağı kontrol et.",
                 })?;
         socket
-            .send(Message::text(setup().to_string()))
+            .send(Message::text(setup(mode).to_string()))
             .await
             .map_err(|_| DISCONNECTED)?;
         loop {
@@ -250,6 +271,9 @@ async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
     })
     .await
     .map_err(|_| "Bağlantı zaman aşımına uğradı.")??;
+    state
+        .setup_ms
+        .store(started.elapsed().as_millis() as usize, Ordering::Release);
     if mode == Mode::Check {
         return Ok(());
     }
@@ -286,7 +310,12 @@ mod tests {
     use super::*;
     #[test]
     fn audio_only() {
-        let v = setup();
+        let v = setup(Mode::Talk);
+        assert_eq!(setup(Mode::Check), v);
+        assert!(v["setup"].get("inputAudioTranscription").is_none());
+        let game = setup(Mode::Game);
+        assert!(game["setup"]["inputAudioTranscription"].is_object());
+        assert!(game["setup"].get("tools").is_none());
         assert!(v["setup"].get("tools").is_none());
         assert!(v["setup"].get("realtimeInputConfig").is_none());
         let message = decode(packet([123; 320])).unwrap().unwrap();

@@ -14,6 +14,8 @@ use std::time::Instant;
 mod amber;
 mod audio;
 mod connections;
+mod game;
+mod language;
 mod live_ui;
 mod meter;
 mod model;
@@ -144,7 +146,16 @@ impl Controller {
             return;
         }
         match tag {
+            language::SYSTEM..=language::TURKISH
+                if u.page.get() == vault::GEMINI && !u.test_mode =>
+            {
+                self.clear_key();
+                language::choose(tag);
+                self.show_page(vault::GEMINI);
+                return;
+            }
             voice_ui::PAGE => {
+                u.voice.play.set(false);
                 self.clear_key();
                 self.transition(Event::Stop);
                 u.panel.orderOut(None);
@@ -152,7 +163,16 @@ impl Controller {
                 return;
             }
             voice_ui::BEGIN => {
-                self.begin_voice(voice::Mode::Talk);
+                self.begin_voice(if u.voice.play.get() {
+                    voice::Mode::Game
+                } else {
+                    voice::Mode::Talk
+                });
+                return;
+            }
+            voice_ui::GAME if u.page.get() == voice_ui::PAGE => {
+                u.voice.play.set(!u.voice.play.get());
+                self.show_page(voice_ui::PAGE);
                 return;
             }
             voice_ui::CHECK_LIVE => {
@@ -443,7 +463,7 @@ impl Controller {
         // SAFETY: terminate: is AppKit's standard single-argument action.
         unsafe {
             main.addItemWithTitle_action_keyEquivalent(
-                &s("Quit OpenRustDive"),
+                &s(language::text("Quit OpenRustDive")),
                 Some(sel!(terminate:)),
                 &s("q"),
             );
@@ -514,7 +534,7 @@ impl Controller {
             // SAFETY: The retained controller implements choose: for local menu items.
             unsafe {
                 let entry = menu.addItemWithTitle_action_keyEquivalent(
-                    &s(name),
+                    &s(language::text(name)),
                     Some(sel!(choose:)),
                     &s(""),
                 );
@@ -525,7 +545,7 @@ impl Controller {
         // SAFETY: AppKit implements terminate: in the responder chain.
         unsafe {
             menu.addItemWithTitle_action_keyEquivalent(
-                &s("Quit OpenRustDive"),
+                &s(language::text("Quit OpenRustDive")),
                 Some(sel!(terminate:)),
                 &s(""),
             );
@@ -541,6 +561,11 @@ fn main() {
     let app = autoreleasepool(|_| NSApplication::sharedApplication(m));
     let has = |flag: &str| std::env::args().any(|a| a == flag);
     let check = has("--verify") || has("--export");
+    if check && has("--preview-tr") {
+        language::preview_tr();
+    } else if !check {
+        language::load();
+    }
     let controller = autoreleasepool(|_| {
         app.setActivationPolicy(if check {
             NSApplicationActivationPolicy::Accessory

@@ -93,7 +93,7 @@ impl Canvas<'_> {
                     if saved {
                         "Key saved   ·   Test connection"
                     } else {
-                        "Personal API key   ·   Turkish voice"
+                        "Personal API key   ·   Voice chat"
                     },
                     90.,
                     111.,

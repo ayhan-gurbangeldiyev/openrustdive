@@ -11,7 +11,7 @@ contents="$app/Contents"
 icons="$out/Amber.iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$icons"
 cp target/aarch64-apple-darwin/release/amber-demo "$contents/MacOS/amber-demo"
-cp LICENSE-UNICODE "$contents/Resources/"
+cp assets/lobe-icons-license.txt LICENSE-UNICODE "$contents/Resources/"
 cp ../../LICENSE-APACHE ../../LICENSE-MIT "$contents/Resources/"
 for size in 16 32 128 256 512; do
     for scale in 1 2; do
@@ -28,18 +28,23 @@ cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>amber-demo</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleName</key><string>OpenRustDive Alpha Voice</string>
 <key>CFBundleIdentifier</key><string>com.ayhangurbangeldiyev.openrustdive.alphavoice</string>
 <key>CFBundleIconFile</key><string>Amber.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleVersion</key><string>1</string>
-<key>NSMicrophoneUsageDescription</key><string>Türkçe sesli sohbet açıkken ortam sesi dahil mikrofon sesini Gemini Live hizmetine iletir.</string>
+<key>NSMicrophoneUsageDescription</key><string>During voice sessions, microphone audio including ambient sound is sent to Gemini Live.</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+mkdir -p "$contents/Resources/en.lproj" "$contents/Resources/tr.lproj"
+echo '"NSMicrophoneUsageDescription" = "Voice sessions send microphone audio including ambient sound to Gemini Live.";' > "$contents/Resources/en.lproj/InfoPlist.strings"
+echo '"NSMicrophoneUsageDescription" = "Sesli oturum sırasında ortam sesi dahil mikrofon sesi Gemini Live hizmetine gönderilir.";' > "$contents/Resources/tr.lproj/InfoPlist.strings"
+plutil -lint "$contents"/Resources/*.lproj/InfoPlist.strings
 plutil -lint "$contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"

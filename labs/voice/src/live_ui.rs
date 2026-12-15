@@ -27,8 +27,34 @@ pub fn open_in_browser(tag: isize) -> bool {
 }
 
 impl Canvas<'_> {
-    pub fn provider_icon(&self, _name: &str, fallback: &str, x: f64, y: f64, size: f64) {
-        self.symbol(fallback, x, y, size, &NSColor::secondaryLabelColor());
+    pub fn provider_icon(&self, name: &str, fallback: &str, x: f64, y: f64, size: f64) {
+        let bytes: &[u8] = match name {
+            "Gemini Live" => include_bytes!("../assets/gemini-color.png"),
+            "Google AI Studio" => include_bytes!("../assets/aistudio.png"),
+            "GPT-Live" | "Sign in with ChatGPT" | "OpenAI Realtime" => {
+                include_bytes!("../assets/openai.png")
+            }
+            "Grok Voice" => include_bytes!("../assets/grok.png"),
+            _ => {
+                self.symbol(fallback, x, y, size, &NSColor::secondaryLabelColor());
+                return;
+            }
+        };
+        let Some(image) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(bytes))
+        else {
+            assert!(!self.owner.ui().test_mode, "unable to load {name} icon");
+            self.symbol(fallback, x, y, size, &NSColor::secondaryLabelColor());
+            return;
+        };
+        let mono = name != "Gemini Live";
+        image.setTemplate(mono);
+        let icon = NSImageView::imageViewWithImage(&image, self.owner.mtm());
+        icon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        if mono {
+            icon.setContentTintColor(Some(&NSColor::labelColor()));
+        }
+        icon.setFrame(self.frame(x, y, size, size));
+        self.root.addSubview(&icon);
     }
     pub fn gemini_page(&self) {
         let ui = self.owner.ui();
@@ -40,20 +66,46 @@ impl Canvas<'_> {
         self.label("Gemini 4 Live", 87., 83., 310., 17., 0.28);
         self.detail("Türkçe sesli sohbet   ·   Apple Silicon", 87., 108., 388.);
         self.line(33., 144., 478.);
-        self.label("Google AI Studio anahtarı", 34., 165., 245., 13., 0.24);
+        self.provider_icon("Google AI Studio", "key.fill", 34., 163., 20.);
+        self.label("Google AI Studio anahtarı", 62., 165., 245., 13., 0.24);
         self.button("Anahtar al ↗", KEYS_LINK, self.frame(379., 157., 134., 31.))
             .setBordered(false);
+        for (i, (name, x, w)) in [
+            (
+                if language::turkish() {
+                    "Sistem"
+                } else {
+                    "Auto"
+                },
+                358.,
+                70.,
+            ),
+            ("EN", 430., 44.),
+            ("TR", 476., 44.),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let frame = self.frame(x, 17., w, 29.);
+            if i == language::choice() {
+                self.tile(frame, 14., &amber().colorWithAlphaComponent(0.28));
+            }
+            let button = self.button(name, language::SYSTEM + i as isize, frame);
+            button.setBordered(false);
+            button.setEnabled(!busy && !confirm);
+            button.setAccessibilityLabel(Some(&s(["System language", "English", "Türkçe"][i])));
+        }
         let field = NSSecureTextField::initWithFrame(
             NSSecureTextField::alloc(self.owner.mtm()),
             self.frame(34., 195., 476., 30.),
         );
         field.setTag(vault::FIELD);
-        field.setPlaceholderString(Some(&s(if present || confirm {
+        field.setPlaceholderString(Some(&s(language::text(if present || confirm {
             "••••••••   Anahtar gizli"
         } else {
             "Gemini API anahtarını buraya yapıştır"
-        })));
-        field.setAccessibilityLabel(Some(&s("Gemini API key")));
+        }))));
+        field.setAccessibilityLabel(Some(&s(language::text("Gemini API key"))));
         field.setEnabled(!(busy || confirm || present));
         self.root.addSubview(&field);
         self.tile(

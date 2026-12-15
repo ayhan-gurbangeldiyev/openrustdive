@@ -1,6 +1,12 @@
 # Alpha Voice for Apple Silicon
 
-Independent Rust and AppKit experiment for [issue #12](https://github.com/ayhan-gurbangeldiyev/openrustdive/issues/12). The foreground Turkish conversation page uses Gemini 4 Live. The floating cursor and other providers are UI samples. No screen input, tools, Accessibility access or app control. The main product and its safety engine are unchanged.
+Independent Rust and AppKit experiment for [issue #12](https://github.com/ayhan-gurbangeldiyev/openrustdive/issues/12). The foreground English and Turkish conversation page uses Gemini 4 Live. The floating cursor and other providers are UI samples. No screen input, tools, Accessibility access or app control. The main product and its safety engine are unchanged.
+
+## Language
+
+Auto follows the first macOS preferred language. Turkish selects Turkish and every other language falls back to English. Choose EN or TR on the Gemini setup page for a saved override. Auto restores the system choice. Switching clears unsaved secure fields. The voice path and game support both languages. Some older offline sample pages and menu entries remain in English.
+
+See [the computer-use analysis and release gates](COMPUTER_USE.md). To preview Turkish without changing preferences, run the packaged executable with `--verify --preview-tr`.
 
 ## Build and contribute
 
@@ -43,7 +49,7 @@ Please follow [CONTRIBUTING](../../CONTRIBUTING.md). Useful tests include interr
 
 The secure field writes to a dedicated non-synchronizing Keychain item. Only an explicit connection test or conversation requests its contents. A sensitive header goes to a fixed Google TLS endpoint without redirects. Rust clears designated key buffers on drop. Framework, clipboard and transport copies can remain. Never distribute a shared key. The preview does not sign into a Google account, import subscription sessions or manage billing.
 
-The microphone streams continuously during a conversation, including ambient sound and silence. Google detects turn boundaries. PCM input is mono 16 kHz in 20 ms chunks. Responses use 24 kHz PCM. A server interruption invalidates queued playback. Local echo cancellation is pending. No intentional local recordings or transcripts. Provider retention and charges depend on the project. The five-minute session timer is not a spending cap. Stop cannot recall transmitted data or preempt a blocking OS dialog. There is no automatic reconnect. Closing or minimizing the window requests cancellation.
+The microphone streams continuously during a conversation, including ambient sound and silence. Google detects turn boundaries. PCM input is mono 16 kHz in 20 ms chunks. Responses use 24 kHz PCM. A server interruption invalidates queued playback. Local echo cancellation is pending. No local recording or transcript files. Game mode temporarily processes input transcription. Provider retention and charges depend on the project. The five-minute session timer is not a spending cap. Stop cannot recall transmitted data or preempt a blocking OS dialog. There is no automatic reconnect. Closing or minimizing the window requests cancellation.
 
 Review gates include native voice and consent tests, permission loss, denial and disconnect evidence, stable signing and independent security review. No distribution or automatic actions. A future screen milestone should begin with an explicit, user-selected test window and on-device preview without cloud upload. External actions require separate authorization, safety validation and a global stop.
 
@@ -56,3 +62,16 @@ Run `cargo test --locked uneven_network_trace -- --nocapture` to compare immedia
 The player linearly interpolates between source samples. Short replies drain at turn completion. After the first packet, a partial buffer starts after up to 80 ms plus callback scheduling. Interruption invalidates the current chunk and staged samples. The live UI reports local prefill wait and queue depletion events during a server turn. Those events can include late turn markers. No audio is written to disk. Bluetooth routing, echo and long gaps still require real-device testing.
 
 Saving uses add-only Keychain storage. An existing item requires explicit local removal before replacement. A masked field cannot erase the system clipboard or its history. Revoke a disclosed key at the provider before any further use. Rebuilding an ad-hoc signed app may trigger a fresh Keychain or microphone authorization prompt.
+
+## Voice game and architecture
+
+On the conversation page select **Voice game** or **Sesli oyun**, then explicitly enable the microphone. Say **right** or **sağ** four times, pausing between turns, to reach the star. **Left** or **sol** moves back and **reset** or **başa** resets. Input transcription is requested only for the game. The connection test sends the regular setup and no audio. The five-cell board accepts only a short, single completed input command. It ignores model text, tools and arbitrary sentences. Recognition mistakes can change the game only. The game does not interact with other applications.
+
+- AppKit owns the windows, consent and stop controls. The Rust application uses objc2. No Python or TypeScript runtime is required.
+- Core Audio via CPAL handles device samples. The network worker runs Tokio and a fixed TLS WebSocket. Connection time measures transport start to setup acknowledgement, excluding Keychain and microphone authorization. It is not conversational latency.
+- The game consumes only transient [input transcription](https://ai.google.dev/gemini-api/docs/live-guide) in an opted-in session. The command accumulator is bounded to 48 bytes. Playback interruption discards partial commands. No transcripts are intentionally logged.
+- Future computer use starts with a user-selected test window. No capture, OS input injection or cross-application actions are enabled. Keep future observation, proposal, approval and execution separate. Require a global stop, target revalidation and human review before allowing external writes.
+
+## Provider artwork
+
+Static identifiers from [Lobe Icons](https://github.com/lobehub/lobe-icons), distributed with the [MIT license](assets/lobe-icons-license.txt). Google AI Studio, OpenAI, Grok and Gemini use @lobehub/icons-static-png 2.13.0 for CoreSVG compatibility. Marks belong to their respective owners. The app ships these assets locally and does not request them at runtime. Display does not imply endorsement or availability.

@@ -45,7 +45,7 @@ impl Canvas<'_> {
         size: f64,
         weight: f64,
     ) -> Retained<NSTextField> {
-        let v = NSTextField::labelWithString(&s(text), self.owner.mtm());
+        let v = NSTextField::labelWithString(&s(language::text(text)), self.owner.mtm());
         v.setFont(Some(&NSFont::systemFontOfSize_weight(size, weight)));
         v.setFrame(self.frame(x - 2., y, w + 4., (size * 1.4).ceil()));
         v.setTextColor(Some(&NSColor::labelColor()));
@@ -77,7 +77,7 @@ impl Canvas<'_> {
         // SAFETY: The retained controller implements press: for our NSButtons.
         let b = unsafe {
             NSButton::buttonWithTitle_target_action(
-                &s(text),
+                &s(language::text(text)),
                 Some(self.owner),
                 Some(sel!(press:)),
                 self.owner.mtm(),
