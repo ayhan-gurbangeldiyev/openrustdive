@@ -45,7 +45,7 @@ fn execute(mode: &str) -> Result<()> {
             Err(Error::Permission)
         };
     }
-    if !matches!(mode, "--identity" | "--once" | "--bench") {
+    if !matches!(mode, "--identity" | "--once" | "--bench" | "--lifecycle") {
         return Err(Error::Application);
     }
     if !trusted && mode != "--identity" {
@@ -82,6 +82,30 @@ fn execute(mode: &str) -> Result<()> {
         return Ok(());
     }
     let mut warm = Observation::fresh();
+    if mode == "--lifecycle" {
+        warm.once(&h)?;
+        let mut second = Helper::start()?;
+        std::thread::sleep(Duration::from_millis(600));
+        let mut other = Observation::fresh();
+        other.once(&second)?;
+        if !matches!(warm.once(&h), Err(Error::Focus)) {
+            return Err(Error::Focus);
+        }
+        if !matches!(warm.once(&h), Err(Error::Stale)) {
+            return Err(Error::Stale);
+        }
+        println!("PASS focus loss and stale session rejected");
+        second.close_pipe();
+        std::thread::sleep(Duration::from_millis(300));
+        if !matches!(other.once(&second), Err(Error::Terminated)) {
+            return Err(Error::Terminated);
+        }
+        if !matches!(other.once(&second), Err(Error::Stale)) {
+            return Err(Error::Stale);
+        }
+        println!("PASS helper termination and stale session rejected");
+        return Ok(());
+    }
     if mode == "--once" {
         let sample = warm.once(&h)?;
         println!(

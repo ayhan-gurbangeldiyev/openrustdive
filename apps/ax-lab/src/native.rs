@@ -201,9 +201,9 @@ impl Requirement {
     }
 }
 
-pub struct Element(Owned);
+pub struct Element(Owned, &'static str);
 impl Element {
-    fn checked(v: Owned, pid: i32) -> Result<Self> {
+    fn checked(v: Owned, pid: i32, scope: &'static str) -> Result<Self> {
         let mut actual = 0;
         // SAFETY: test CF type before using AX operations. Timeout only affects this client reference.
         unsafe {
@@ -217,16 +217,25 @@ impl Element {
                 return Err(Error::Timeout);
             }
         }
-        Ok(Self(v))
+        Ok(Self(v, scope))
     }
     pub fn app(pid: i32) -> Result<Self> {
         // SAFETY: only for our validated unreaped child.
         Self::checked(
             Owned::new(unsafe { AXUIElementCreateApplication(pid) })?,
             pid,
+            "application",
         )
     }
     fn attr(&self, key: &str) -> Result<Owned> {
+        self.read(key, false)
+    }
+    pub fn candidate_id(&self, expected: &str) -> Result<bool> {
+        Ok(self
+            .read("AXIdentifier", true)?
+            .same(Owned::text(expected)?.0))
+    }
+    fn read(&self, key: &str, optional: bool) -> Result<Owned> {
         let name = Owned::text(key)?;
         let mut v = null();
         // SAFETY: valid element, constant key and output slot. Bound children at the API.
@@ -237,6 +246,10 @@ impl Element {
                 AXUIElementCopyAttributeValue(self.0.0, name.0, &mut v)
             }
         };
+        // Attribute names and scope are static application constants. Never log AX content.
+        if code != 0 && !((optional || key == "AXSubrole") && matches!(code, -25205 | -25212)) {
+            eprintln!("AX failure scope={} attribute={key} code={code}", self.1);
+        }
         match code {
             0 => Owned::new(v),
             -25204 => Err(Error::Timeout),
@@ -254,7 +267,7 @@ impl Element {
     pub fn focused(&self, pid: i32) -> Result<Self> {
         // SAFETY: system Boolean constant is immortal.
         require_frontmost(self.attr("AXFrontmost")?.same(unsafe { kCFBooleanTrue }))?;
-        Self::checked(self.attr("AXFocusedWindow")?, pid)
+        Self::checked(self.attr("AXFocusedWindow")?, pid, "window")
     }
     pub fn children(&self, pid: i32) -> Result<Vec<Self>> {
         let array = self.attr("AXChildren")?;
@@ -272,6 +285,7 @@ impl Element {
                     Self::checked(
                         Owned::new(CFRetain(CFArrayGetValueAtIndex(array.0, i)))?,
                         pid,
+                        "child",
                     )
                 })
                 .collect()

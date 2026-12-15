@@ -71,6 +71,17 @@ fn static_only(is_static: bool, subrole: Result<bool>) -> Result<()> {
         Err(e) => Err(e),
     }
 }
+// A window can have anonymous decoration text. Skip it without reading its value.
+// The selected element still needs one exact ID and a fresh ID check at use.
+fn candidate(previous: bool, id: Result<bool>) -> Result<bool> {
+    match id {
+        Ok(true) if previous => Err(Error::Element),
+        Ok(true) => Ok(true),
+        Ok(false) | Err(Error::Absent) => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
 pub struct Helper {
     child: Child,
     path: PathBuf,
@@ -86,6 +97,11 @@ impl Drop for Helper {
     }
 }
 impl Helper {
+    // End the owned fixture by closing its lifetime pipe. Do not reap the PID
+    // until all checks against the dead instance are finished.
+    pub fn close_pipe(&mut self) {
+        drop(self.child.stdin.take());
+    }
     pub fn start() -> Result<Self> {
         let root = std::env::current_exe().map_err(|_| Error::Application)?;
         let mac = root.parent().ok_or(Error::Application)?;
@@ -171,10 +187,7 @@ impl Helper {
             if !e.matches("AXRole", "AXStaticText")? {
                 continue;
             }
-            if e.matches("AXIdentifier", &self.label)? {
-                if sample.is_some() {
-                    return Err(Error::Element);
-                }
+            if candidate(sample.is_some(), e.candidate_id(&self.label))? {
                 sample = Some(e);
             }
         }
@@ -191,7 +204,7 @@ impl Helper {
 }
 
 pub struct Observation {
-    refs: Option<(Element, Element, Element)>,
+    refs: Option<(Instance, Element, Element, Element)>,
     invalid: bool,
 }
 #[derive(Default, Debug)]
@@ -228,7 +241,8 @@ impl Observation {
         let t3 = Instant::now();
         let previous = self.refs.take();
         let (app, old) = match previous {
-            Some((a, w, e)) => (a, Some((w, e))),
+            Some((instance, a, w, e)) if instance == current => (a, Some((w, e))),
+            Some(_) => return Err(Error::Stale),
             None => (Element::app(pid)?, None),
         };
         let t4 = Instant::now();
@@ -259,7 +273,7 @@ impl Observation {
         h.guard(&e)?;
         h.revalidate(start)?;
         let end = Instant::now();
-        self.refs = Some((app, window, label));
+        self.refs = Some((current, app, window, label));
         Ok(Sample([
             t2 - t1,
             t4 - t3,
@@ -275,6 +289,27 @@ impl Observation {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn anonymous_decoration_is_never_a_target() {
+        for found in [true, false] {
+            assert!(!candidate(found, Err(Error::Absent)).unwrap());
+            assert!(!candidate(found, Ok(false)).unwrap());
+        }
+        assert!(candidate(false, Ok(true)).unwrap());
+        assert_eq!(candidate(true, Ok(true)), Err(Error::Element));
+    }
+    #[test]
+    fn discovery_errors_are_fatal() {
+        for e in [
+            Error::Permission,
+            Error::Timeout,
+            Error::Terminated,
+            Error::Element,
+        ] {
+            assert_eq!(candidate(false, Err(e)), Err(e));
+            assert_eq!(candidate(true, Err(e)), Err(e));
+        }
+    }
     const A: Instance = Instance {
         pid: 123,
         alive: true,

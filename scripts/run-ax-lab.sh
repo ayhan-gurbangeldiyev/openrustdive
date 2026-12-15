@@ -4,8 +4,8 @@ set -euo pipefail
 app=${1:?Supply the path printed by package-ax-lab.sh}
 mode=${2:---check}
 case "$mode" in
-  --check|--identity|--once|--bench) ;;
-  *) echo "Use --check, --identity, --once or --bench" >&2; exit 2 ;;
+  --check|--identity|--once|--lifecycle|--bench) ;;
+  *) echo "Use --check, --identity, --once, --lifecycle or --bench" >&2; exit 2 ;;
 esac
 [[ -f "$app/Contents/MacOS/ord-ax-observer" ]]
 codesign --verify --deep --strict "$app"

@@ -47,7 +47,13 @@ fn main() {
     let label = NSTextField::labelWithString(&NSString::from_str("Ready"), mtm);
     label.setFrame(rect(184., 60., 140., 42.));
     label.setFont(Some(&NSFont::boldSystemFontOfSize(28.)));
-    label.setAccessibilityIdentifier(Some(&NSString::from_str(&format!("sample-{nonce}"))));
+    let identifier = NSString::from_str(&format!("sample-{nonce}"));
+    label.setAccessibilityIdentifier(Some(&identifier));
+    // AppKit can vend the cell as the AXStaticText element.
+    label
+        .cell()
+        .expect("sample cell")
+        .setAccessibilityIdentifier(Some(&identifier));
     w.contentView().unwrap().addSubview(&label);
     w.center();
     app.finishLaunching();
