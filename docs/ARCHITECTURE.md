@@ -52,3 +52,7 @@ Reuse authorized connections. Parallelize audio and selected-window preprocessin
 ## Current release boundary
 
 Only Apple Silicon macOS is active. Keep the existing Rust core. Prioritize native AppKit and objc2 behavior, Accessibility, ScreenCaptureKit, Core Audio and measured Metal acceleration where appropriate. Frame processing and voice remain gated. See [ADR 2](decisions/0002-fixture.md).
+
+## Mission 002 · isolated read-only experiment
+
+The [macOS AX lab](architecture/macos-ax-lab.md) builds two separate Rust executables. The AppKit helper owns all UI. The observer owns signature and process checks, bounded AX reads and timing. It has no action adapter or connection to the desktop planner. The desktop fixture described above remains unchanged. Live AX validation awaits an explicit macOS Accessibility grant.

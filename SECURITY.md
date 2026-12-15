@@ -25,3 +25,7 @@ Only the trusted fixture adapter may bind a retained target or redeem its grant.
 Once dispatch begins, an error can mean the task already changed. Both uncertain outcomes prohibit retry and require visible inspection and reset. Cancellation cannot retract a dispatched change. Report bypasses privately with synthetic evidence.
 
 Before even read-only cross-process AX, require independent review, a scoped owned helper, OS-backed process-instance and element identity, explicit permission lifecycle and secure-field denial. Before external writes, independently test a global stop, physical takeover, queue draining and release of held input under load. None of those external capabilities is enabled.
+
+## Mission 002 · opt-in observer
+
+[Read the scope and onboarding instructions](docs/architecture/macos-ax-lab.md) before granting Accessibility. Only the separately packaged observer may request this experiment. It has no system-wide traversal or action interface. It checks the pinned child image, parent and process start, foreground window, element identity, trust and age. Reject input roles before AXValue. Stop after any uncertainty and revoke permission after testing. Never authorize a shell to run this experiment. The macOS grant itself is broad. Human review and live validation remain pending. External writes still require an independent global stop.
