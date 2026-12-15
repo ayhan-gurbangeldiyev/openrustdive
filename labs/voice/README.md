@@ -88,7 +88,11 @@ app="$(bash reader.sh | tail -1)"
 open "$app"
 ```
 
-The fixture reads only its own synthetic window. In the preview, use **Sesi dene** to check speech before sharing. Choose **Pencere seç** and select a non-sensitive TextEdit test window with the system picker. Change “Yağmur başladı” to “Bugün hava güneşli”. Listen for up to three new readable lines. Use **Durdur** to stop. The session ends after 90 seconds. Do not grant Terminal screen access.
+The OCR fixture reads only its own synthetic window. Run `"$app/Contents/MacOS/window-reader" --verify-overlay` to check the non-key, click-through panel and local command path.
+
+Open **Dive** in the menu bar. The control window stays hidden until **Yazılı komut…** is selected. Try `yaz Merhaba` for a five-second note. Choose **Pencere seç** to select one non-sensitive TextEdit test window for up to 90 seconds. New lines appear at the bottom of the active screen. Use **Sesi aç** for optional Turkish speech, **Yazıyı gizle** to dismiss the current note and **Durdur** to end sharing. The menu title changes during capture. Do not grant Terminal screen access.
+
+The local commands `oku` and `bul kelime` display the latest filtered lines or a matching line. They do not generate model answers. The overlay does not modify documents, inject input or follow window coordinates.
 
 This separate binary uses local Apple Vision and Turkish speech. It does not connect to Gemini, use the microphone, read credentials or save frames. Close any other voice or recording sessions first to avoid acoustic disclosure. Text filters cannot reliably detect secrets. Never select a private window. This is text reading only, without visual reasoning or computer control.
 

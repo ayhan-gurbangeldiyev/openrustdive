@@ -1,4 +1,6 @@
 //! Standalone local-only reader. Never enumerate the desktop or read saved keys.
+#[path = "reader/overlay.rs"]
+mod overlay;
 use block2::RcBlock;
 use objc2::DefinedClass;
 use objc2::{
@@ -91,6 +93,32 @@ fn recognize(handler: &VNImageRequestHandler) -> Result<Vec<String>, isize> {
     Ok(lines)
 }
 
+fn local_command(input: &str, lines: &[String]) -> String {
+    let input = input.trim();
+    if let Some(text) = input.strip_prefix("yaz ").filter(|t| safe_line(t)) {
+        return text.to_owned();
+    }
+    if input == "oku" {
+        return describe(&[], lines).unwrap_or_else(|| "Okunabilir metin yok.".into());
+    }
+    if let Some(query) = input.strip_prefix("bul ").filter(|q| !q.trim().is_empty()) {
+        let key = query.to_lowercase();
+        return lines
+            .iter()
+            .find(|line| line.to_lowercase().contains(&key))
+            .cloned()
+            .unwrap_or_else(|| "Okunan satırlarda bulunamadı.".into());
+    }
+    "Komutlar · yaz Merhaba / bul kelime / oku".into()
+}
+#[test]
+fn local_only() {
+    let lines = vec!["Bugün güneşli".to_owned()];
+    assert_eq!(local_command("bul güneş", &lines), lines[0]);
+    assert_eq!(local_command("oku", &lines), lines[0]);
+    assert_eq!(local_command("yaz Merhaba", &[]), "Merhaba");
+    assert!(!local_command("yaz 123456", &[]).contains("123456"));
+}
 fn describe(old: &[String], new: &[String]) -> Option<String> {
     let mut fresh = new.iter().filter(|line| !old.contains(line));
     let mut phrase = fresh.next()?.clone();
@@ -295,8 +323,11 @@ struct Reading {
 }
 struct Ui {
     window: Retained<NSWindow>,
-    status: Retained<NSTextField>,
-    button: Retained<NSButton>,
+    overlay: overlay::Overlay,
+    input: Retained<NSTextField>,
+    tray: Retained<NSStatusItem>,
+    sound: bool,
+
     synth: Retained<AVSpeechSynthesizer>,
     voice: Retained<AVSpeechSynthesisVoice>,
     probe: bool,
@@ -324,6 +355,15 @@ impl Ui {
         }
     }
 
+    fn badge(&self) {
+        if let Some(button) = self.tray.button(self.window.mtm()) {
+            button.setTitle(&ns(if self.reading.is_some() {
+                "● Durdur"
+            } else {
+                "Dive"
+            }));
+        }
+    }
     fn stop(&mut self, reason: &str) {
         self.reading = None;
         self.selecting = false;
@@ -336,18 +376,16 @@ impl Ui {
         if self.probe {
             eprintln!("stop {reason}");
         }
-        self.status.setStringValue(&ns(reason));
-        self.button.setTitle(&ns("Pencere seç"));
+        self.overlay.hide();
+        self.badge();
+        self.overlay.show(reason);
     }
     fn tick(&mut self) {
+        self.overlay.tick();
         let Some(read) = self.reading.as_mut() else {
             return;
         };
-        if !self.window.isVisible()
-            || self.window.isMiniaturized()
-            || read.started.elapsed() >= LIMIT
-            || target(&read.filter) != Some(read.identity)
-        {
+        if read.started.elapsed() >= LIMIT || target(&read.filter) != Some(read.identity) {
             self.stop("Okuma durdu. Yeniden bir pencere seçebilirsin.");
             return;
         }
@@ -381,6 +419,10 @@ impl Ui {
                     lines.iter().any(|l| l == "Bugün hava güneşli")
                 );
             }
+            if !read.received && lines.is_empty() {
+                self.overlay
+                    .show("Görüntü alındı · Okunabilir metin bekleniyor");
+            }
             read.received = true;
             if lines != read.old {
                 self.next_phrase = if self.probe {
@@ -391,13 +433,14 @@ impl Ui {
                 } else {
                     describe(&read.old, &lines)
                 };
+                if let Some(phrase) = self.next_phrase.as_deref() {
+                    self.overlay.show(phrase);
+                }
+                if !self.sound {
+                    self.next_phrase = None;
+                }
                 read.old = lines;
             }
-            self.status.setStringValue(&ns(if read.old.is_empty() {
-                "Görüntü alındı · Okunabilir yazı bekleniyor"
-            } else {
-                "Tek pencere açık · Yeni yazılar seslendiriliyor"
-            }));
         }
         // SAFETY: all speech is plain text, on the main thread. No SSML,
         // argument interpolation, network connection or OS commands.
@@ -409,8 +452,6 @@ impl Ui {
                     eprintln!("speech_ms={}", read.started.elapsed().as_millis());
                 }
                 self.speak(&phrase);
-                self.status
-                    .setStringValue(&ns("Türkçe seslendirme başladı"));
             }
         }
     }
@@ -444,26 +485,52 @@ define_class!(
                 if ui.probe {eprintln!("selected");} ui.selecting=false;
                 let Some((filter,id))=filter.and_then(|f|target(f).map(|id|(f,id))) else {ui.stop("Tek bir farklı uygulama penceresi seç.");return};
                 let feed=match start(filter){Ok(v)=>v,Err(code)=>{ui.stop(&format!("Akış başlatılamadı ({code})."));return}};ui.reading=Some(Reading{filter:filter.retain(),identity:id,started:Instant::now(),feed,received:false,old:Vec::new()});
-                ui.status.setStringValue(&ns("Tek pencere · Metin tanınıyor…"));
-                ui.button.setTitle(&ns("Durdur"));
+                ui.window.orderOut(None);
+                ui.badge();
+                ui.overlay.show("Tek pencere · 90 saniye · Dive menüsünden durdur");
             });
         }
-        #[unsafe(method(testVoice:))]
-        fn test_voice(&self,_:&NSButton){
+        #[unsafe(method(command:))]
+        fn command(&self,item:&NSMenuItem){
+            let m=MainThreadMarker::new().unwrap();
+            match item.tag(){
+                1=>self.toggle(sel!(toggle)),
+                2=>with_ui(|ui|{
+                    ui.window.makeKeyAndOrderFront(None);
+                    NSApplication::sharedApplication(m).activate();
+                    ui.window.makeFirstResponder(Some(&ui.input));
+                }),
+                3=>with_ui(|ui|{
+                    ui.sound = !ui.sound;
+                    item.setTitle(&ns(if ui.sound {"Sesi kapat"}else{"Sesi aç"}));
+                    if !ui.sound {
+                        ui.next_phrase=None;
+                        unsafe{ui.synth.stopSpeakingAtBoundary(AVSpeechBoundary::Immediate);}
+                    }
+                    ui.overlay.show(if ui.sound{"Yazı ve Türkçe ses"}else{"Yalnızca yazı"});
+                }),
+                4=>with_ui(|ui|ui.stop("Paylaşım kapalı")),
+                5=>with_ui(|ui|ui.overlay.hide()),
+                _=>{}
+            }
+        }
+        #[unsafe(method(submit:))]
+        fn submit(&self,_:&AnyObject){
             with_ui(|ui|{
-                if ui.reading.is_some() || ui.selecting {return}
-                ui.speak("Merhaba. Türkçe ses denemesi.");
-                ui.status.setStringValue(&ns("Ses denemesi · Paylaşım kapalı"));
+                let input=ui.input.stringValue().to_string();
+                ui.input.setStringValue(&ns(""));
+                ui.window.orderOut(None);
+                let lines=ui.reading.as_ref().map(|r|r.old.as_slice()).unwrap_or_default();
+                let result=local_command(&input,lines);
+                ui.overlay.show(&result);
             });
         }
-        #[unsafe(method(toggle:))]
-        fn toggle(&self,_:&NSButton){
+        #[unsafe(method(toggle))]
+        fn toggle(&self){
             let mut present=false;
             with_ui(|ui|{
                 if ui.reading.is_some()||ui.selecting{ui.stop("Okuma kapalı.");return}
-                if ui.probe {eprintln!("picker");} ui.selecting=true;
-                ui.button.setTitle(&ns("Vazgeç"));
-                ui.status.setStringValue(&ns("Paylaşılacak tek pencereyi seç."));
+                if ui.probe {eprintln!("picker");} ui.window.orderOut(None);ui.selecting=true;
                 present=true;
             });
             // SAFETY: the singleton is configured once for single windows.
@@ -471,11 +538,10 @@ define_class!(
         }
         #[unsafe(method(tick:))]
         fn tick(&self,_:Option<&AnyObject>){
-            let mut closed=false;
-            with_ui(|ui|{closed = !ui.window.isVisible();ui.tick();});
-            if closed {if let Some(m)=MainThreadMarker::new(){NSApplication::sharedApplication(m).terminate(None);} return}
+            let mut active=false;
+            with_ui(|ui|{ui.tick();active=ui.reading.is_some();});
             // SAFETY: tick: is this one-argument selector on the main loop.
-            unsafe{self.performSelector_withObject_afterDelay(sel!(tick:),None,0.04);}
+            unsafe{self.performSelector_withObject_afterDelay(sel!(tick:),None,if active{0.04}else{0.2});}
         }
     }
 );
@@ -506,14 +572,14 @@ fn main() {
         return;
     }
     let reader = autoreleasepool(|_| {
-        app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
         // SAFETY: no ivars, inherited NSObject initializer. Disable release
         // on close because Rust retains the window for the session.
         let reader: Retained<Reader> = unsafe { msg_send![Reader::class(), new] };
         let win = unsafe {
             let w = NSWindow::initWithContentRect_styleMask_backing_defer(
                 NSWindow::alloc(m),
-                rect(0., 0., 492., 216.),
+                rect(0., 0., 492., 116.),
                 NSWindowStyleMask::Titled | NSWindowStyleMask::Closable,
                 NSBackingStoreType::Buffered,
                 false,
@@ -533,39 +599,50 @@ fn main() {
             root.addSubview(&v);
             v
         };
-        label("Tek pencere · Hızlı Türkçe", 165., 21.);
         label(
-            "Yeni metinler 90 saniye boyunca bu Mac’te sesli okunur.",
-            134.,
-            13.,
+            "Yerel komutlar  ·  yaz Merhaba   /   bul kelime   /   oku",
+            72.,
+            14.,
         );
-        label(
-            "Özel bilgi içermeyen bir pencere seç. Buluta veri gönderilmez.",
-            112.,
-            13.,
-        );
-        let status = label("Hazır · Paylaşım kapalı", 72., 14.);
-        // SAFETY: main-thread target implements toggle: for one NSButton.
+        let input = NSTextField::new(m);
+        input.setFrame(rect(20., 25., 343., 32.));
+        root.addSubview(&input);
+        // SAFETY: the reader remains alive for all menu and field actions.
         let button = unsafe {
+            input.setTarget(Some(&reader));
+            input.setAction(Some(sel!(submit:)));
             NSButton::buttonWithTitle_target_action(
-                &ns("Pencere seç"),
-                Some(&*reader),
-                Some(sel!(toggle:)),
+                &ns("Göster"),
+                Some(&reader),
+                Some(sel!(submit:)),
                 m,
             )
         };
-        button.setFrame(rect(180., 15., 292., 44.));
-        let test = unsafe {
-            NSButton::buttonWithTitle_target_action(
-                &ns("Sesi dene"),
-                Some(&*reader),
-                Some(sel!(testVoice:)),
-                m,
-            )
-        };
-        test.setFrame(rect(20., 15., 155., 44.));
-        root.addSubview(&test);
+        button.setFrame(rect(370., 21., 102., 40.));
         root.addSubview(&button);
+        let tray = NSStatusBar::systemStatusBar().statusItemWithLength(-1.);
+        let menu = NSMenu::new(m);
+        for (name, tag) in [
+            ("Durdur", 4),
+            ("Pencere seç · 90 sn", 1),
+            ("Yazılı komut…", 2),
+            ("Sesi aç", 3),
+            ("Yazıyı gizle", 5),
+        ] {
+            unsafe {
+                let item = menu.addItemWithTitle_action_keyEquivalent(
+                    &ns(name),
+                    Some(sel!(command:)),
+                    &ns(""),
+                );
+                item.setTag(tag);
+                item.setTarget(Some(&reader));
+            }
+        }
+        unsafe {
+            menu.addItemWithTitle_action_keyEquivalent(&ns("Çık"), Some(sel!(terminate:)), &ns(""));
+        }
+        tray.setMenu(Some(&menu));
         // SAFETY: supported macOS version checked above. App retains reader
         // for the lifetime of the picker. Only a single window may be chosen.
         unsafe {
@@ -580,8 +657,11 @@ fn main() {
             UI.with(|u| {
                 *u.borrow_mut() = Some(Ui {
                     window: win.clone(),
-                    button,
-                    status,
+                    input,
+                    tray,
+                    overlay: overlay::Overlay::new(m),
+                    sound: std::env::args().any(|a| a == "--textedit-test"),
+
                     synth: AVSpeechSynthesizer::new(),
                     voice,
                     probe: std::env::args().any(|a| a == "--textedit-test"),
@@ -592,8 +672,31 @@ fn main() {
             });
         }
         app.finishLaunching();
-        win.makeKeyAndOrderFront(None);
-        app.activate();
+        with_ui(|ui| {
+            ui.badge();
+            ui.overlay
+                .show("OpenRustDive hazır. Menü çubuğunda Dive → Yazılı komut…");
+        });
+        if std::env::args().any(|a| a == "--verify-overlay") {
+            with_ui(|ui| {
+                ui.overlay.check();
+                assert!(!ui.window.isVisible());
+                ui.input.setStringValue(&ns("yaz Merhaba"));
+            });
+            unsafe {
+                let _: () = msg_send![&*reader,submit:&*reader];
+            }
+            with_ui(|ui| {
+                ui.overlay.check();
+                assert!(ui.input.stringValue().to_string().is_empty());
+                ui.selecting = true;
+                ui.stop("Paylaşım kapalı");
+                assert!(!ui.selecting && ui.reading.is_none() && ui.next_phrase.is_none());
+                ui.overlay.hide();
+            });
+            println!("overlay: visible, non-key, click-through; command window hidden");
+            std::process::exit(0);
+        }
         // SAFETY: tick: accepts nil and schedules only one follow-up.
         unsafe {
             reader.performSelector_withObject_afterDelay(sel!(tick:), None, 0.04);
