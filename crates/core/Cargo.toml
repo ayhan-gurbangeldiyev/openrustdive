@@ -1,0 +1,11 @@
+[package]
+name = "openrustdive-core"
+version = "0.1.0-dev"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[test]]
+name = "workspace"
+path = "../../tests/workspace.rs"

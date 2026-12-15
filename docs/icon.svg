@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="name">
+  <title id="name">OpenRustDive — mouse inside a split gear</title>
+  <rect width="128" height="128" rx="30" fill="#171b24"/>
+  <g fill="none" stroke="#ff753e">
+    <circle cx="64" cy="64" r="48" stroke-width="11" stroke-dasharray="13 12.13274" transform="rotate(-7.75 64 64)"/>
+    <circle cx="64" cy="64" r="42" stroke-width="7"/>
+  </g>
+  <rect x="42" y="31" width="44" height="66" rx="22" fill="#fff5e7"/>
+  <path d="M64 31v30M42 61h44" stroke="#171b24" stroke-width="4"/>
+  <rect x="59" y="40" width="10" height="16" rx="5" fill="#ff753e" stroke="#171b24" stroke-width="3"/>
+  <path d="m54 73 10 9 10-9" fill="none" stroke="#171b24" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
