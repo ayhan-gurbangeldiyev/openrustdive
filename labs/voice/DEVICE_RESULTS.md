@@ -53,3 +53,7 @@ The separate reader fixture encountered Vision error 13 (invalid image) with a n
 ### Small-text follow-up
 
 With 13-point text in an 850 × 710 point fixture, Vision reported a 2 × 2 pixel input even with BGRA. The old code clamped missing filter dimensions to two pixels. The stream now checks the selected window frame and uses a bounded fallback if both sizes are unavailable. Four packaged runs matched both lines. First matches took 684, 290, 227 and 227 ms. Updates took 352, 187, 163 and 185 ms. These are local recognition timings, excluding audio. This fixture differs from the earlier 36-point test and does not establish a speedup factor.
+
+### Local guide preview
+
+A packaged run matched two synthetic Turkish labels in 488 and 250 ms and created a non-interactive arrow for each. The test validates the window identity and invokes positioning. It does not measure pixel alignment or end-to-end voice latency. A Turkish speech recognizer reported on-device support. Launching the inner binary directly caused a macOS TCC abort at the first speech prompt. LaunchServices presented authorization normally. On the next LaunchServices test the diagnostic panel showed both permissions granted, an active fixture window and microphone signal. Cross-application speech and pointer accuracy remain manual release gates.

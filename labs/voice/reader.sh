@@ -34,6 +34,8 @@ cat > "$c/Info.plist" <<'PLIST'
 <key>CFBundleVersion</key><string>1</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSMinimumSystemVersion</key><string>15.2</string>
+<key>NSMicrophoneUsageDescription</key><string>Seçtiğin pencere hakkında Türkçe sorularını yalnızca bu Mac’te dinlemek için.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Türkçe sorularını yalnızca cihazda metne dönüştürmek için.</string>
 <key>NSScreenCaptureUsageDescription</key><string>Seçtiğin tek pencerenin yazıları bu Mac’te tanınır ve Türkçe seslendirilir.</string>
 </dict></plist>
 PLIST

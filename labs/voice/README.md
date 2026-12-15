@@ -92,8 +92,18 @@ The OCR fixture reads only its own synthetic window. Run `"$app/Contents/MacOS/w
 
 Open **Dive** in the menu bar. The control window stays hidden until **Yazılı komut…** is selected. Try `yaz Merhaba` for a five-second note. Choose **Pencere seç** to select one non-sensitive TextEdit test window for up to 90 seconds. New lines appear at the bottom of the active screen. Use **Sesi aç** for optional Turkish speech, **Yazıyı gizle** to dismiss the current note and **Durdur** to end sharing. The menu title changes during capture. Do not grant Terminal screen access.
 
-The local commands `oku` and `bul kelime` display the latest filtered lines or a matching line. They do not generate model answers. The overlay does not modify documents, inject input or follow window coordinates.
+The local commands `oku` and `bul kelime` display the latest filtered lines or a matching line. They do not generate model answers. The overlay does not modify documents, inject input.
 
-This separate binary uses local Apple Vision and Turkish speech. It does not connect to Gemini, use the microphone, read credentials or save frames. Close any other voice or recording sessions first to avoid acoustic disclosure. Text filters cannot reliably detect secrets. Never select a private window. This is text reading only, without visual reasoning or computer control.
+This separate binary uses local Apple Vision and Turkish speech. It does not connect to Gemini, read credentials or save frames. Close any other voice or recording sessions first to avoid acoustic disclosure. Text filters cannot reliably detect secrets. Never select a private window. This is text reading only, without visual reasoning or computer control.
 
 For a scoped cross-process check, prepare a new TextEdit document with only “Bugün hava güneşli” and run `"$app/Contents/MacOS/window-reader" --textedit-test`. Select just that document. This diagnostic mode speaks only the exact fixture sentence and reports timing, match flags and lifecycle events without printing recognized text. Quit and reopen normally to read other text. The app selects the highest quality installed Turkish voice available through AVSpeech, requests full utterance volume and leaves the system volume unchanged.
+
+### Local Turkish guidance preview
+
+Select a non-sensitive window with a single visible “Kaydet” label. In the Dive menu, select **Mikrofonu aç / kapat** to request Speech and Microphone access for Window Reader. Speech uses on-device recognition only. A compatible installed Turkish recognizer is required. No API key is used. Choose **Sesi aç** for spoken replies. Microphone input pauses between turns and during spoken replies. **Durdur** ends both capture and listening. The session is limited to 90 seconds. Use headphones and avoid private surroundings.
+
+Try “Ekranda ne var?” for filtered OCR lines or “Kaydet nerede?” for a temporary arrow. The guide matches text, without checking that an actual control exists. Keep the window visible, unobstructed and stationary. Do not rely on the pointer for sensitive actions. Duplicate labels, uncertain geometry and failed recognition can prevent guidance. Typed questions also work. No clicking or typing into other apps.
+
+Run `open -n "$app" --args --diagnostics` for a temporary test panel with permission state and coarse audio activity. `--voice-support` checks recognizer capability without recording. Hardware and permission prompts require manual testing. An ad-hoc rebuild may require fresh approval.
+
+Launch interactive tests using LaunchServices. Executing the inner binary from a development tool led to a TCC abort during authorization on the test Mac. Do not grant the host tool access. Use `open -n "$app" --args --diagnostics --self-guide` to isolate the picker from speech testing. This opt-in fixture observes a single synthetic “Kaydet” window belonging to the same process. It does not start the microphone automatically.
