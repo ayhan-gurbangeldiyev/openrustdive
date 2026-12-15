@@ -135,14 +135,18 @@ fn setup(mode: Mode) -> Value {
     }
     message
 }
-fn packet(pcm: audio::Samples) -> Message {
+pub(super) fn packet(pcm: audio::Samples) -> Message {
     let mut bytes = [0u8; audio::FRAME * 2];
     for (dest, sample) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(pcm) {
         dest.copy_from_slice(&sample.to_le_bytes());
     }
     Message::text(json!({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":STANDARD.encode(bytes)}}}).to_string())
 }
-fn process(value: &Value, state: &Shared, tx: &mpsc::Sender<audio::Playback>) -> Result<()> {
+pub(super) fn process(
+    value: &Value,
+    state: &Shared,
+    tx: &mpsc::Sender<audio::Playback>,
+) -> Result<()> {
     if state.stop.load(Ordering::Acquire) {
         return Err(DISCONNECTED);
     }
@@ -197,7 +201,7 @@ fn process(value: &Value, state: &Shared, tx: &mpsc::Sender<audio::Playback>) ->
     }
     Ok(())
 }
-fn decode(message: Message) -> Result<Option<Value>> {
+pub(super) fn decode(message: Message) -> Result<Option<Value>> {
     match message {
         Message::Text(_) | Message::Binary(_) => serde_json::from_slice(&message.into_data())
             .map(Some)
@@ -206,13 +210,12 @@ fn decode(message: Message) -> Result<Option<Value>> {
         _ => Err(DISCONNECTED),
     }
 }
-async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
-    if mode != Mode::Check {
-        request_permission().await?;
-    }
-    if state.stop.load(Ordering::Acquire) {
-        return Ok(());
-    }
+pub(super) async fn connect(
+    state: &Shared,
+    mode: Mode,
+) -> Result<
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+> {
     let mut request = ENDPOINT.into_client_request().map_err(|_| INVALID)?;
     {
         let key = vault::read_voice_key()?;
@@ -222,10 +225,10 @@ async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
         request.headers_mut().insert("x-goog-api-key", header);
     }
     if state.stop.load(Ordering::Acquire) {
-        return Ok(());
+        return Err(DISCONNECTED);
     }
     let started = std::time::Instant::now();
-    let mut socket = timeout(Duration::from_secs(15), async {
+    let socket = timeout(Duration::from_secs(15), async {
         let stream = tokio::net::TcpStream::connect(("generativelanguage.googleapis.com", 443))
             .await
             .map_err(|_| "Google bağlantısı kurulamadı.")?;
@@ -274,6 +277,16 @@ async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
     state
         .setup_ms
         .store(started.elapsed().as_millis() as usize, Ordering::Release);
+    Ok(socket)
+}
+async fn run(state: &Arc<Shared>, mode: Mode) -> Result<()> {
+    if mode != Mode::Check {
+        request_permission().await?;
+    }
+    if state.stop.load(Ordering::Acquire) {
+        return Ok(());
+    }
+    let mut socket = connect(state, mode).await?;
     if mode == Mode::Check {
         return Ok(());
     }

@@ -61,6 +61,8 @@ struct Player {
     running: bool,
     waited: usize,
     target: usize,
+    #[cfg(test)]
+    rendered: usize,
 }
 impl Player {
     fn new(queue: mpsc::Receiver<Playback>) -> Self {
@@ -73,6 +75,8 @@ impl Player {
             running: false,
             waited: 0,
             target: RESERVE,
+            #[cfg(test)]
+            rendered: 0,
         }
     }
     fn fill(&mut self, limit: usize) {
@@ -91,6 +95,10 @@ impl Player {
         }
     }
     fn render(&mut self, output: &mut [f32], channels: usize, rate: u32, state: &Shared) {
+        #[cfg(test)]
+        {
+            self.rendered = 0;
+        }
         output.fill(0.);
         if state.stop.load(Ordering::Acquire) {
             return;
@@ -138,6 +146,10 @@ impl Player {
             };
             let b = self.pending.get(1).copied().unwrap_or(a);
             let t = self.phase as f32 / rate as f32;
+            #[cfg(test)]
+            {
+                self.rendered += 1;
+            }
             frame.fill((a as f32 + t * (b as f32 - a as f32)) / 32768.);
             self.phase += SOURCE;
             if self.phase >= rate {
@@ -304,3 +316,6 @@ mod tests {
 
 #[cfg(test)]
 mod device_test;
+
+#[cfg(test)]
+mod live_probe;

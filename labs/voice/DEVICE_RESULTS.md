@@ -40,4 +40,12 @@ Read-only source inspection. No code from these projects was imported or run.
 | [Browser Use](https://github.com/browser-use/browser-use/blob/b9e14693e63f32154d30ba1959d7f83ac35800ab/browser_use/browser/browser.py) | Python browser harness and Chrome DevTools Protocol. | A future browser-only mode should use a dedicated test profile with explicit site scope. Never attach to a personal session automatically. |
 | [MacWork](https://github.com/gklab/MacWork/blob/3e381e7a7fd7a8916f7428e0697129f7f579588d/macwork/onscreen.py) | Separates WindowServer visibility from application Accessibility responses. | Treat visibility and action authorization as independent checks. Keep capture limited to the selected source. |
 
-The next milestone is a user-selected test window with a local preview and a cancellable explanation. An approval must bind to the exact process, window, element, proposed action and observation lifetime. Any mismatch must stop the operation. Screen text is untrusted. Global stop and independent review remain prerequisites for external writes.
+The standalone reader adds local OCR for a selected test window. A visual preview and cancellable semantic explanation remain future work. An approval must bind to the exact process, window, element, proposed action and observation lifetime. Any mismatch must stop the operation. Screen text is untrusted. Global stop and independent review remain prerequisites for external writes.
+
+## Live Turkish fixture and local reader
+
+[Five live turns](gemini-live.csv) shared one Gemini connection (464 ms setup). The Mac generated a 3,780 ms fixed Turkish request with Yelda. After the paced input, median first packet, PCM and first signal were 1,085, 1,102 and 1,136 ms respectively. Nearest-rank p95 first signal was 1,657 ms (the maximum with only five turns). All five returned audio. No playback buffer gaps were counted. The output callback was muted after measurement. This cannot establish microphone latency, speaker quality, natural pauses or interruption behavior.
+
+Only with a dedicated Keychain key and consent to send the fixed prompt to Google and consume API quota, run `ORD_FIXED_SPEECH_PROBE=yes cargo test --release --locked turkish_live_probe -- --ignored --nocapture`. Never run this in CI.
+
+The separate reader fixture encountered Vision error 13 (invalid image) with a native stream. Explicit BGRA passed four consecutive debug trials and a packaged trial. The packaged run matched the first and changed Turkish lines after 353 and 373 ms respectively. This measures a same-process AppKit test window through ScreenCaptureKit and Vision. Cross-application picker access and audible speech require a separate manual check.

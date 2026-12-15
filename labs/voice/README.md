@@ -77,3 +77,17 @@ On the conversation page select **Voice game** or **Sesli oyun**, then explicitl
 Static identifiers from [Lobe Icons](https://github.com/lobehub/lobe-icons), distributed with the [MIT license](assets/lobe-icons-license.txt). Google AI Studio, OpenAI, Grok and Gemini use @lobehub/icons-static-png 2.13.0 for CoreSVG compatibility. Marks belong to their respective owners. The app ships these assets locally and does not request them at runtime. Display does not imply endorsement or availability.
 
 See [device results and source comparison](DEVICE_RESULTS.md) for the opt-in silent hardware test and the separate ScreenCaptureKit fixture. The default voice app has no capture code enabled.
+
+## Standalone Window Reader preview
+
+On Apple Silicon with macOS 15.2+ and a Turkish system voice, run from labs/voice
+
+```sh
+app="$(bash reader.sh | tail -1)"
+"$app/Contents/MacOS/window-reader" --verify-ocr
+open "$app"
+```
+
+The fixture reads only its own synthetic window. In the preview, use **Sesi dene** to check speech before sharing. Choose **Pencere seç** and select a non-sensitive TextEdit test window with the system picker. Change “Yağmur başladı” to “Bugün hava güneşli”. Listen for the first new readable line. Use **Durdur** to stop. The session ends after 90 seconds. Do not grant Terminal screen access.
+
+This separate binary uses local Apple Vision and Turkish speech. It does not connect to Gemini, use the microphone, read credentials or save frames. Close any other voice or recording sessions first to avoid acoustic disclosure. Text filters cannot reliably detect secrets. Never select a private window. This is text reading only, without visual reasoning or computer control.
