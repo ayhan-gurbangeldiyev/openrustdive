@@ -69,7 +69,7 @@ async function check() {
                     }
                     window.scrollTo({ top: 0, behavior: "instant" });
                     if (document.querySelectorAll(".provider img").length !== 4 ||
-                        !document.querySelector("#download button:disabled"))
+                        !document.querySelector(".hero + #download button:disabled"))
                         throw Error("Missing planned integrations or download status");
                     if (
                         document.documentElement.scrollWidth > innerWidth ||
