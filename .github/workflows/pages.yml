@@ -1,0 +1,68 @@
+name: Website
+on:
+  pull_request:
+    paths: ['site/**', 'scripts/check_site.py', 'scripts/browser.cjs', '.github/workflows/pages.yml']
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/check_site.py', 'scripts/browser.cjs', '.github/workflows/pages.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_site.py
+      - run: node --check site/theme.js
+      - if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  browsers:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            browser: edge
+          - os: ubuntu-24.04
+            browser: firefox
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare isolated browser checks
+        shell: bash
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP" playwright-core@1.66.0
+          cp scripts/browser.cjs "$RUNNER_TEMP/"
+      - if: matrix.browser == 'firefox'
+        run: node "$RUNNER_TEMP/node_modules/playwright-core/cli.js" install firefox
+      - name: Check icons, navigation and themes
+        shell: bash
+        run: node "$RUNNER_TEMP/browser.cjs" "${{ matrix.browser }}"
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

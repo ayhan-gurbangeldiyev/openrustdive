@@ -1,0 +1,86 @@
+// Test-only Playwright is installed in the runner's temporary directory.
+const assert = require("node:assert/strict");
+const { chromium, firefox } = require("playwright-core");
+const { createServer } = require("node:http");
+const { once } = require("node:events");
+const { readFile } = require("node:fs/promises");
+const { extname } = require("node:path");
+
+async function check() {
+    const types = {
+        ".html": "text/html; charset=utf-8",
+        ".css": "text/css",
+        ".js": "text/javascript",
+        ".webmanifest": "application/manifest+json",
+        ".woff2": "font/woff2",
+        ".webp": "image/webp",
+        ".png": "image/png",
+        ".ico": "image/x-icon",
+    };
+    const server = createServer(async (request, response) => {
+        const match = /^\/openrustdive\/([a-z0-9.-]*)$/.exec(request.url);
+        const name = match && (match[1] || "index.html");
+        try {
+            if (!name || !types[extname(name)]) throw Error("Unknown file");
+            const data = await readFile("site/" + name);
+            response.writeHead(200, { "Content-Type": types[extname(name)] }).end(data);
+        } catch {
+            response.writeHead(404).end();
+        }
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const base = "http://127.0.0.1:" + server.address().port + "/openrustdive/";
+    let browser;
+    try {
+        browser =
+            process.argv[2] === "firefox"
+                ? await firefox.launch()
+                : await chromium.launch({ channel: process.argv[2] === "edge" ? "msedge" : "chrome" });
+        for (const width of [390, 1280]) {
+            for (const colorScheme of ["light", "dark"]) {
+                const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme });
+                await page.goto(base);
+                await page.evaluate(() => document.fonts.ready);
+                assert.equal(await page.title(), "OpenRustDive — Speak. See. Act.");
+                await page.evaluate(async () => {
+                    const manifest = await fetch(
+                        document.querySelector('link[rel="manifest"]').href,
+                    ).then((r) => r.json());
+                    const icons = [
+                        ...document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"]'),
+                    ].map((el) => el.href);
+                    for (const src of icons.concat(manifest.icons.map((icon) => icon.src))) {
+                        const img = new Image();
+                        img.src = src;
+                        await img.decode();
+                    }
+                    if (
+                        document.documentElement.scrollWidth > innerWidth ||
+                        [...document.images].some((i) => !i.naturalWidth)
+                    )
+                        throw Error("Layout overflow or broken image");
+                });
+                if (width === 390) {
+                    await page.click("#menu");
+                    await page.click("nav a");
+                    assert.equal(page.url(), base + "#features");
+                }
+                await page.click("#theme");
+                assert.equal(
+                    await page.getAttribute("#theme", "aria-pressed"),
+                    String(colorScheme === "light"),
+                );
+                await page.close();
+                console.log(process.argv[2], width, colorScheme, "passed");
+            }
+        }
+    } finally {
+        server.close();
+        await browser?.close();
+    }
+}
+check().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

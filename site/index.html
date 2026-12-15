@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en" id="top">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>OpenRustDive — Speak. See. Act.</title>
+        <meta
+            name="description"
+            content="Explore OpenRustDive, an early-stage open-source Rust project for voice interaction, screen understanding and user-approved computer control."
+        />
+        <link rel="canonical" href="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="OpenRustDive — Speak. See. Act." />
+        <meta property="og:url" content="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
+        <meta
+            property="og:description"
+            content="Your computer. Your voice. Your control. Explore the roadmap for an open-source computer use agent in Rust."
+        />
+        <meta
+            property="og:image"
+            content="https://ayhan-gurbangeldiyev.github.io/openrustdive/social.png"
+        />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content="OpenRustDive amber gear and cursor. Speak. See. Act." />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="theme-color" content="#fbfcfe" />
+        <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+        <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+        <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+        <link rel="icon" type="image/png" sizes="96x96" href="favicon-96x96.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+        <link rel="manifest" href="site.webmanifest" />
+        <link rel="preload" href="manrope.woff2" as="font" type="font/woff2" crossorigin />
+        <script src="theme.js"></script>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <a href="#main" class="skip">Skip to content</a>
+        <header>
+            <div class="wrap bar">
+                <a class="brand" href="#top"
+                    ><img src="favicon-96x96.png" alt="" width="44" height="44" />OpenRustDive</a
+                >
+                <nav id="links" aria-label="Main">
+                    <a href="#features">Features</a>
+                    <a href="#architecture">Architecture</a>
+                    <a href="#roadmap">Roadmap</a>
+                    <a href="#documentation">Documentation</a>
+                </nav>
+                <div class="actions">
+                    <a
+                        href="https://github.com/ayhan-gurbangeldiyev/openrustdive"
+                        aria-label="GitHub repository"
+                        ><svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                fill="currentColor"
+                                stroke="none"
+                                d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.11-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.25.45-2.28 1.18-3.09-.12-.29-.51-1.46.12-3.05 0 0 .96-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.73.81 1.18 1.84 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .7Z"
+                            /></svg
+                        ><span>GitHub</span
+                        ><svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 19 19 5M6 5h13v13" /></svg
+                    ></a>
+                    <button id="theme" aria-label="Dark mode" aria-pressed="false">
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z" /></svg
+                        ><svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="4" />
+                            <path
+                                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        id="menu"
+                        aria-expanded="false"
+                        aria-controls="links"
+                        aria-label="Navigation menu"
+                    >
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M3 7h18M3 17h18" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+        <main id="main">
+            <section class="intro" aria-label="OpenRustDive">
+                <div class="wrap hero">
+                    <div class="copy">
+                        <span class="status">Early development</span>
+                        <h1>Speak. See. <em>Act.</em></h1>
+                        <p class="tagline">Your computer. Your voice. Your control.</p>
+                        <p class="desc">
+                            An open-source, Rust-powered AI agent for intelligent computer interaction.
+                        </p>
+                        <div class="buttons">
+                            <a
+                                class="primary"
+                                href="https://github.com/ayhan-gurbangeldiyev/openrustdive"
+                                ><svg
+                                    aria-hidden="true"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path
+                                        fill="currentColor"
+                                        stroke="none"
+                                        d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.11-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.69 0-1.25.45-2.28 1.18-3.09-.12-.29-.51-1.46.12-3.05 0 0 .96-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.73.81 1.18 1.84 1.18 3.09 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .7Z"
+                                    /></svg
+                                >View on GitHub</a
+                            >
+                            <a href="#roadmap"
+                                >Explore the Roadmap
+                                <svg
+                                    aria-hidden="true"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M4 12h16m-6-6 6 6-6 6" /></svg
+                            ></a>
+                        </div>
+                    </div>
+                    <div class="art" aria-hidden="true">
+                        <div class="orbit"></div>
+                        <img
+                            src="logo-768.webp"
+                            srcset="logo-384.webp 384w, logo-768.webp 768w, logo-1152.webp 1152w"
+                            sizes="(max-width: 760px) 55vw, 32vw"
+                            width="768"
+                            height="768"
+                            alt=""
+                            fetchpriority="high"
+                        />
+                    </div>
+                </div>
+            </section>
+            <section id="features" class="wrap block">
+                <p class="label">Planned features</p>
+                <h2>From voice to action</h2>
+                <div class="cards">
+                    <article>
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-12v14m4-9v4" />
+                        </svg>
+                        <h3>Voice interaction</h3>
+                        <p>
+                            Speak a request in real time. Choose a local model or explicitly opt in to
+                            cloud processing.
+                        </p>
+                    </article>
+                    <article>
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M2 7V4q0-2 2-2h3m10 0h3q2 0 2 2v3M2 17v3q0 2 2 2h3m10 0h3q2 0 2-2v-3M3 12q9-13 18 0-9 13-18 0Z"
+                            />
+                            <circle cx="12" cy="12" r="2" />
+                        </svg>
+                        <h3>Screen understanding</h3>
+                        <p>
+                            Share a selected area so the agent can read the context you choose to show.
+                        </p>
+                    </article>
+                    <article>
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="m4 3 17 8-7 2 5 6-3 2-5-6-3 6Z" />
+                        </svg>
+                        <h3>Computer control</h3>
+                        <p>
+                            Review a proposed click or keystroke and approve sensitive changes before
+                            they happen.
+                        </p>
+                    </article>
+                </div>
+                <div class="platform">
+                    <svg
+                        aria-hidden="true"
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect x="2" y="3" width="20" height="14" rx="2" />
+                        <path d="M12 17v4m-5 0h10" /></svg
+                    ><strong>Planned desktop targets</strong> macOS · Windows · Linux
+                </div>
+                <p>
+                    Today the Rust library exposes its version. CI checks the workspace. No platform
+                    supports automation yet.
+                </p>
+            </section>
+            <section id="architecture" class="panel">
+                <div class="wrap block">
+                    <p class="label">Proposed architecture</p>
+                    <h2>How a request would work</h2>
+                    <ol class="flow">
+                        <li>
+                            <h3>Observe</h3>
+                            Capture only the context you share.
+                        </li>
+                        <li>
+                            <h3>Reason</h3>
+                            Ask your chosen model to propose an action.
+                        </li>
+                        <li>
+                            <h3>Check permissions</h3>
+                            Verify scope and ask for sensitive approvals.
+                        </li>
+                        <li>
+                            <h3>Execute</h3>
+                            Recheck the target and apply the approved action.
+                        </li>
+                    </ol>
+                    <div class="privacy">
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M12 2 3 6q0 13 9 16 9-3 9-16ZM8 12l3 3 5-6" />
+                        </svg>
+                        <div>
+                            <h3>Security and privacy</h3>
+                            <p>
+                                The proposed Rust design favors local processing and revocable
+                                permissions. Screen text cannot grant access. An emergency stop would
+                                cancel pending work. Raw screen and audio data would stay out of default
+                                logs.
+                            </p>
+                            <a
+                                href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/SECURITY.md"
+                                >Security policy
+                                <svg
+                                    aria-hidden="true"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M5 19 19 5M6 5h13v13" /></svg
+                            ></a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section id="roadmap" class="wrap block split">
+                <div>
+                    <p class="label">Project roadmap</p>
+                    <h2>What comes next</h2>
+                    <p>Each step needs maintainer review. There are no release dates yet.</p>
+                    <a
+                        href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/docs/ROADMAP.md"
+                        >Full roadmap
+                        <svg
+                            aria-hidden="true"
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M5 19 19 5M6 5h13v13" /></svg
+                    ></a>
+                </div>
+                <ol class="steps">
+                    <li>
+                        <strong>Complete</strong> Rust workspace, licenses, contribution process and CI
+                        definition
+                    </li>
+                    <li>
+                        <strong>Next</strong> Threat model, permission boundaries and emergency stop
+                        behavior
+                    </li>
+                    <li>
+                        <strong>Planned</strong> Read-only prototype for one desktop using synthetic
+                        inputs
+                    </li>
+                    <li>
+                        <strong>Planned</strong> Local voice and vision evaluation, then opt-in cloud
+                        review
+                    </li>
+                    <li>
+                        <strong>Planned</strong> Approval and cancellation tests with simulated actions
+                    </li>
+                    <li>
+                        <strong>Long term</strong> Desktop portability, MCP and cross-device workflows.
+                        Assess Android and iOS within OS permission limits.
+                    </li>
+                </ol>
+            </section>
+            <section id="documentation" class="panel">
+                <div class="wrap block split">
+                    <div>
+                        <p class="label">Documentation</p>
+                        <h2>Project resources</h2>
+                        <p>
+                            <a
+                                href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/README.md"
+                                >Build instructions
+                                <svg
+                                    aria-hidden="true"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.8"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M5 19 19 5M6 5h13v13" /></svg
+                            ></a>
+                        </p>
+                        <a
+                            href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/docs/ARCHITECTURE.md"
+                            >Architecture proposal
+                            <svg
+                                aria-hidden="true"
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                            >
+                                <path d="M5 19 19 5M6 5h13v13" /></svg
+                        ></a>
+                    </div>
+                    <div class="resources">
+                        <details id="demo">
+                            <summary>Demo</summary>
+                            <p>
+                                No demo is available yet. This space is reserved for recorded
+                                interactions with a working prototype.
+                            </p>
+                        </details>
+                        <details id="benchmarks">
+                            <summary>Performance benchmarks</summary>
+                            <p>
+                                All measurements are pending. We plan to report the test environment
+                                alongside each result.
+                            </p>
+                            <ul>
+                                <li>End-to-end latency</li>
+                                <li>Memory consumption</li>
+                                <li>Startup time</li>
+                                <li>Installation size</li>
+                                <li>Task success rate</li>
+                                <li>Emergency stop latency</li>
+                            </ul>
+                        </details>
+                        <details id="blog">
+                            <summary>Engineering blog</summary>
+                            <p>
+                                No articles published yet. Future posts will document implementation
+                                choices and experiments.
+                            </p>
+                        </details>
+                        <details>
+                            <summary>Can I install OpenRustDive?</summary>
+                            <p>
+                                There is no installable agent yet. Developers can build and test the
+                                Rust workspace from source.
+                            </p>
+                        </details>
+                    </div>
+                </div>
+            </section>
+            <section class="wrap block community">
+                <p class="label">Open source community</p>
+                <h2>Help shape OpenRustDive</h2>
+                <p>
+                    Founded, created and maintained by
+                    <a href="https://github.com/ayhan-gurbangeldiyev">Ayhan Gurbangeldiyev</a>, lead
+                    maintainer.
+                </p>
+                <div class="row">
+                    <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive">Repository</a
+                    ><a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/issues">Issues</a
+                    ><a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/discussions"
+                        >Discussions</a
+                    ><a
+                        href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/CONTRIBUTING.md"
+                        >Contribution guidelines</a
+                    >
+                </div>
+            </section>
+        </main>
+        <footer>
+            <div class="wrap">
+                <a class="brand" href="#top"
+                    ><img src="favicon-96x96.png" alt="" width="44" height="44" />OpenRustDive</a
+                >
+                <p>
+                    Created by <a href="https://ayhangurbangeldiyev.com/">Ayhan Gurbangeldiyev</a>.
+                    Licensed under
+                    <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/LICENSE-MIT"
+                        >MIT</a
+                    >
+                    OR
+                    <a
+                        href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/LICENSE-APACHE"
+                        >Apache-2.0</a
+                    >.
+                </p>
+                <p>Independent project. No affiliation with the Rust Project or Rust Foundation.</p>
+            </div>
+        </footer>
+    </body>
+</html>

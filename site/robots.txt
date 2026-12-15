@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /openrustdive/
+Sitemap: https://ayhan-gurbangeldiyev.github.io/openrustdive/sitemap.xml

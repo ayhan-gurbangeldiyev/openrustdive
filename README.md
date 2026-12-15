@@ -1,8 +1,10 @@
-<p align="center"><img src="docs/icon.svg" alt="OpenRustDive mouse and gear" width="108"></p>
+<p align="center"><img src="site/android-chrome-512x512.png" alt="OpenRustDive amber gear and pointer in a frosted glass frame" width="132"></p>
 
 # OpenRustDive
 
 **Speak. See. Act.**
+
+[Project website](https://ayhan-gurbangeldiyev.github.io/openrustdive/) · [Roadmap](docs/ROADMAP.md) · [Brand assets](docs/BRANDING.md)
 
 An open-source, Rust-powered, cross-platform computer use agent in early development.
 
