@@ -14,6 +14,7 @@ async function check() {
         ".webmanifest": "application/manifest+json",
         ".woff2": "font/woff2",
         ".webp": "image/webp",
+        ".svg": "image/svg+xml",
         ".png": "image/png",
         ".ico": "image/x-icon",
     };
@@ -67,7 +68,7 @@ async function check() {
                         await image.decode();
                     }
                     window.scrollTo({ top: 0, behavior: "instant" });
-                    if (document.querySelectorAll(".provider").length !== 4 ||
+                    if (document.querySelectorAll(".provider img").length !== 4 ||
                         !document.querySelector("#download button:disabled"))
                         throw Error("Missing planned integrations or download status");
                     if (
