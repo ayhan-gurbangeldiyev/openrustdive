@@ -1,4 +1,4 @@
-<p align="center"><img src="site/android-chrome-192x192.png" alt="OpenRustDive amber gear and pointer" width="132"></p>
+<p align="center"><img src="site/android-chrome-512x512.png" alt="OpenRustDive amber gear and pointer" width="112"></p>
 
 # OpenRustDive
 
