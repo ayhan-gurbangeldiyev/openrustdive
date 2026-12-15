@@ -1,0 +1,86 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "amber-demo"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+core-foundation = "0.10.1"
+security-framework = "3.7"
+zeroize = "1.9"
+serde_json = "1.0"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "NSLocale", "NSArray", "NSUserDefaults", "std", "NSGeometry", "NSString", "NSData", "NSDate", "NSRunLoop", "NSValue",
+    "NSNotification", "NSDictionary", "NSArray", "NSTimer"
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "NSAccessibility", "NSAccessibilityConstants",
+    "NSAccessibilityProtocols", "NSApplication", "NSAnimationContext", "NSAppearance", "NSBezierPath",
+    "NSBitmapImageRep", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSColor",
+    "NSControl", "NSEvent", "NSFont", "NSFontDescriptor", "NSGlassEffectView", "NSGradient", "NSGraphicsContext", "NSGraphics", "NSImage",
+    "NSImageRep", "NSImageView", "NSMenu", "NSMenuItem", "NSPanel", "NSResponder",
+    "NSRunningApplication", "NSStatusBar", "NSStatusBarButton", "NSSecureTextField", "NSStatusItem", "NSPasteboard", "NSScreen", "NSText", "NSTextField", "NSView",
+    "NSVisualEffectView", "NSWindow", "NSWorkspace"
+] }
+base64 = "0.22"
+cpal = "0.16"
+futures-util = {version="0.3", default-features=false, features=["sink","std"]}
+tokio = {version="1", features=["rt","macros","net","time","sync"]}
+tokio-tungstenite = {version="0.28", features=["native-tls"]}
+block2 = "0.6"
+objc2-av-foundation = {version="0.3.2", default-features=false, features=["std","AVCaptureDevice","AVMediaFormat","block2"]}
+
+[features]
+reader = ["dep:objc2-speech","objc2-vision/objc2-core-foundation","objc2-core-graphics/CGWindow","dep:objc2-core-media","objc2-vision/objc2-core-video","objc2-screen-capture-kit/dispatch2","objc2-screen-capture-kit/objc2-core-media","window-lab","objc2-foundation/NSThread","objc2-screen-capture-kit/SCContentSharingPicker","dep:objc2-vision","dep:objc2-avf-audio"]
+window-lab = ["dep:objc2-screen-capture-kit","dep:objc2-core-graphics","objc2-app-kit/objc2-core-graphics","objc2-app-kit/NSColorSpace","objc2-foundation/NSError"]
+
+[dependencies.objc2-screen-capture-kit]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","block2","libc","SCStream","SCShareableContent","SCScreenshotManager","objc2-core-graphics","objc2-core-foundation"]
+
+[dependencies.objc2-core-graphics]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","CGImage"]
+
+[[bin]]
+name = "window-lab"
+path = "src/bin/window_lab.rs"
+required-features = ["window-lab"]
+
+[dependencies.objc2-vision]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","VNObservation","VNRequest","VNRequestHandler","VNRecognizeTextRequest","VNTypes","VNDefines","objc2-core-graphics"]
+
+[dependencies.objc2-avf-audio]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","AVSpeechSynthesis","AVAudioEngine","AVAudioIONode","AVAudioNode","AVAudioFormat","AVAudioTime","AVAudioTypes","AVAudioBuffer","block2"]
+
+[[bin]]
+name = "window-reader"
+path = "src/bin/window_reader.rs"
+required-features = ["reader"]
+
+[dependencies.objc2-core-media]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","CMSampleBuffer","CMTime","objc2-core-video"]
+
+[dependencies.objc2-speech]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","SFSpeechRecognizer","SFSpeechRecognitionRequest","SFSpeechRecognitionResult","SFSpeechRecognitionTask","SFTranscription","block2","objc2-avf-audio"]
