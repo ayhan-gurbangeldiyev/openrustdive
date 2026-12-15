@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  RUSTUP_TOOLCHAIN: "1.100.1"
+
 jobs:
   check:
     name: Rust (${{ matrix.os }})
@@ -20,8 +23,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
-      - run: cargo +stable fmt --all -- --check
-      - run: cargo +stable build --workspace --locked
-      - run: cargo +stable test --workspace --locked
-      - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin -p openrustdive
+          otool -l target/aarch64-apple-darwin/release/openrustdive | grep -E 'minos +14\.0$'
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: grep -Fx "channel = \"$RUSTUP_TOOLCHAIN\"" rust-toolchain.toml
+      - run: cargo install --locked cargo-audit@0.23.0 cargo-deny@0.22.3
+      - run: cargo audit
+      - run: cargo deny check

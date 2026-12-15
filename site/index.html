@@ -6,7 +6,7 @@
         <title>OpenRustDive — Speak. See. Act.</title>
         <meta
             name="description"
-            content="Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap."
+            content="Meet OpenRustDive, an open-source Rust project for Apple Silicon macOS. Explore the offline approval demo and plans for voice and computer use."
         />
         <link rel="canonical" href="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
         <meta name="author" content="Ayhan Gurbangeldiyev" />
@@ -19,7 +19,7 @@
         <meta property="og:url" content="https://ayhan-gurbangeldiyev.github.io/openrustdive/" />
         <meta
             property="og:description"
-            content="Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap."
+            content="Meet OpenRustDive, an open-source Rust project for Apple Silicon macOS. Explore the offline approval demo and plans for voice and computer use."
         />
         <meta
             property="og:image"
@@ -81,7 +81,7 @@
                             "https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/LICENSE-MIT",
                             "https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/LICENSE-APACHE"
                         ],
-                        "description": "Early-stage Rust workspace for a proposed computer use AI agent. Code is available under MIT OR Apache-2.0.",
+                        "description": "Open-source Rust computer-use project for Apple Silicon macOS. Code is available under MIT OR Apache-2.0.",
                         "creator": {
                             "@id": "https://ayhan-gurbangeldiyev.github.io/openrustdive/#founder"
                         }
@@ -102,7 +102,7 @@
                         "url": "https://ayhan-gurbangeldiyev.github.io/openrustdive/",
                         "name": "OpenRustDive — Speak. See. Act.",
                         "headline": "Meet OpenRustDive",
-                        "description": "Meet OpenRustDive, an open-source Rust project exploring voice, screen understanding and computer control. See what exists today and review the roadmap.",
+                        "description": "Meet OpenRustDive, an open-source Rust project for Apple Silicon macOS. Explore the offline approval demo and plans for voice and computer use.",
                         "inLanguage": "en",
                         "image": "https://ayhan-gurbangeldiyev.github.io/openrustdive/social.png",
                         "isPartOf": {
@@ -379,38 +379,34 @@
                                 <a href="https://github.com/ayhan-gurbangeldiyev/openrustdive"
                                     >public Rust workspace</a
                                 >
-                                contains a library that reports its version and a smoke test. There is
-                                no installable agent, working demo or stable release. Windows, Linux and
-                                macOS are planned desktop targets. The current CI jobs check the library
-                                on those systems.
+                                includes a native developer preview for Apple Silicon macOS, our only
+                                target this cycle. You can preview a change to a sample task, approve
+                                it once or stop. The app cannot control other applications.
                             </p>
                             <details id="demo">
                                 <summary>When can I try a demo?</summary>
                                 <p>
-                                    There is no release date. The first proposed prototype would use
-                                    synthetic screen content in read-only mode. We’ll add recordings
-                                    here once a working build exists.
+                                    Developers can build the offline fixture from source on a Mac.
+                                    There is no public binary release or release date.
                                 </p>
                             </details>
                             <details id="benchmarks">
                                 <summary>Are there performance benchmarks?</summary>
                                 <p>
-                                    Measurements are pending for end-to-end latency, memory use, startup
-                                    time, installation size, task success rate and emergency stop
-                                    latency. Future results should identify the hardware, model and test
-                                    procedure.
+                                    The repository reports synthetic task timing and a separate
+                                    local model test. Cross-app latency and physical emergency-stop
+                                    response remain unmeasured.
                                 </p>
                             </details>
                         </section>
                         <section id="roadmap">
                             <h2>What comes next</h2>
                             <p>
-                                The workspace, licenses, contribution process and CI are in place. The
-                                next milestone is to agree on a threat model, permission boundaries and
-                                what should happen when someone presses stop.
+                                The next step is independent review of target checks, cancellation and
+                                recovery when the app cannot verify a change.
                             </p>
                             <p>
-                                After a read-only prototype on one desktop platform, the
+                                The Apple Silicon macOS
                                 <a
                                     href="https://github.com/ayhan-gurbangeldiyev/openrustdive/blob/main/docs/ROADMAP.md"
                                     >roadmap</a
@@ -420,9 +416,8 @@
                                 simulated actions before any real input control.
                             </p>
                             <p>
-                                Longer-term questions include cross-device workflows, the Model Context
-                                Protocol (MCP) and what Android and iOS allow within their permission
-                                systems.
+                                Before external actions, the Mac needs a separately tested global stop
+                                that remains responsive under load.
                             </p>
                         </section>
                         <section id="documentation">

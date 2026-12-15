@@ -1,0 +1,15 @@
+[package]
+name = "openrustdive"
+version = "0.1.0-alpha.1"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+openrustdive-core = { path = "../../crates/core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std","NSDate","NSRunLoop","NSGeometry","NSString","NSNotification","NSValue"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std","objc2-core-foundation","NSAccessibility","NSAccessibilityConstants","NSAccessibilityProtocols","NSApplication","NSButton","NSButtonCell","NSCell","NSColor","NSControl","NSEvent","NSFont","NSGraphics","NSImage","NSImageView","NSBox","NSMenu","NSMenuItem","NSResponder","NSRunningApplication","NSText","NSTextField","NSView","NSWindow"] }
