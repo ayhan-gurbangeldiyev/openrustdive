@@ -34,3 +34,23 @@ tokio = {version="1", features=["rt","macros","net","time","sync"]}
 tokio-tungstenite = {version="0.28", features=["native-tls"]}
 block2 = "0.6"
 objc2-av-foundation = {version="0.3.2", default-features=false, features=["std","AVCaptureDevice","AVMediaFormat","block2"]}
+
+[features]
+window-lab = ["dep:objc2-screen-capture-kit","dep:objc2-core-graphics","objc2-app-kit/objc2-core-graphics","objc2-app-kit/NSColorSpace","objc2-foundation/NSError"]
+
+[dependencies.objc2-screen-capture-kit]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","block2","libc","SCStream","SCShareableContent","SCScreenshotManager","objc2-core-graphics","objc2-core-foundation"]
+
+[dependencies.objc2-core-graphics]
+version = "0.3.2"
+optional = true
+default-features = false
+features = ["std","CGImage"]
+
+[[bin]]
+name = "window-lab"
+path = "src/bin/window_lab.rs"
+required-features = ["window-lab"]

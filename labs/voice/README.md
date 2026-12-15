@@ -75,3 +75,5 @@ On the conversation page select **Voice game** or **Sesli oyun**, then explicitl
 ## Provider artwork
 
 Static identifiers from [Lobe Icons](https://github.com/lobehub/lobe-icons), distributed with the [MIT license](assets/lobe-icons-license.txt). Google AI Studio, OpenAI, Grok and Gemini use @lobehub/icons-static-png 2.13.0 for CoreSVG compatibility. Marks belong to their respective owners. The app ships these assets locally and does not request them at runtime. Display does not imply endorsement or availability.
+
+See [device results and source comparison](DEVICE_RESULTS.md) for the opt-in silent hardware test and the separate ScreenCaptureKit fixture. The default voice app has no capture code enabled.
