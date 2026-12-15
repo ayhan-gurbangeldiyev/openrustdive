@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CARGO_TARGET_DIR="$PWD/target"
+export MACOSX_DEPLOYMENT_TARGET=14.0
 cargo build --release --locked --target aarch64-apple-darwin -p openrustdive
 out=$(mktemp -d "$PWD/target/preview.XXXXXX")
 app="$out/OpenRustDive.app"
@@ -37,6 +38,10 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 plutil -lint "$contents/Info.plist"
+minos=$(otool -l "$contents/MacOS/OpenRustDive" | awk '$1 == "minos" {print $2}')
+declared=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$contents/Info.plist")
+[[ "$minos" == "$declared" ]] || { echo "Deployment mismatch: $minos vs $declared" >&2; exit 1; }
+echo "Mach-O and bundle agree on macOS $minos"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 archive="$out/OpenRustDive-0.1.0-alpha.1-arm64-adhoc.zip"
