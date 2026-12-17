@@ -4,6 +4,7 @@
 //! auto-approve for this session. Sensitive actions always need approval.
 //! Escape or the Stop button ends the session and discards pending proposals.
 mod input;
+mod log;
 pub mod panel;
 mod screen;
 
@@ -99,6 +100,10 @@ impl Session {
                             value = run(&state, rx) => value,
                         }
                     });
+                    log::line(&match &result {
+                        Ok(()) => "session ended".to_owned(),
+                        Err(why) => format!("session ended: {why}"),
+                    });
                     // However the session ended, an action still running must stop too.
                     state.voice.stop.store(true, Ordering::Release);
                     result
@@ -148,6 +153,8 @@ fn setup() -> Value {
     s["tools"] = agent::tools();
     s["inputAudioTranscription"] = json!({});
     s["outputAudioTranscription"] = json!({});
+    // Without compression Google ends sessions that include video after 2 minutes.
+    s["contextWindowCompression"] = json!({"slidingWindow": {}});
     message
 }
 
@@ -207,6 +214,7 @@ impl Loop<'_> {
         let frame = match relaying(&mut self.mic, &mut self.socket, screen::capture()).await? {
             Ok(frame) => frame,
             Err(msg) => {
+                log::line(&format!("capture failed: {msg}"));
                 self.state.set_status(msg);
                 return Ok(());
             }
@@ -219,6 +227,7 @@ impl Loop<'_> {
             return Ok(());
         }
         self.last_frame = digest;
+        log::line(&format!("frame bytes={}", frame.jpeg.len()));
         let msg = json!({"realtimeInput": {"video": {
             "mimeType": "image/jpeg",
             "data": STANDARD.encode(&frame.jpeg),
@@ -236,6 +245,15 @@ impl Loop<'_> {
             _ => call.name.clone(),
         };
         self.state.note(line);
+        log::line(&format!(
+            "result {}: {}",
+            log::call(call),
+            match &outcome {
+                Outcome::Done => "done",
+                Outcome::Rejected(why) => why,
+                Outcome::Failed(_) => "failed",
+            }
+        ));
         send(
             &mut self.socket,
             &agent::response(&call.id, &call.name, &outcome),
@@ -406,17 +424,31 @@ impl Loop<'_> {
 
 async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decision>) -> Result<()> {
     voice::request_permission().await?;
-    if !input::screen_granted(true) {
-        input::open_privacy_pane("Privacy_ScreenCapture");
-        return Err(
-            "Ekran Kaydı izni gerekli. Sistem Ayarları'nda bu uygulamaya izin ver ve uygulamayı yeniden aç.",
-        );
-    }
-    if !input::accessibility_granted() {
-        input::open_privacy_pane("Privacy_Accessibility");
-        return Err(
-            "Erişilebilirlik izni gerekli. Sistem Ayarları'nda bu uygulamaya izin ver ve tekrar başlat.",
-        );
+    // Ask for both at once, so one restart is enough.
+    let screen = input::screen_granted(true);
+    let control = input::accessibility_granted(true);
+    log::line(&format!("start screen={screen} accessibility={control}"));
+    match (screen, control) {
+        (true, true) => {}
+        (false, true) => {
+            input::open_privacy_pane("Privacy_ScreenCapture");
+            return Err(tr(
+                "Ekran Kaydı izni gerekli. Ayarlar'da izin ver, sonra uygulamayı kapatıp aç.",
+                "Screen Recording is required. Allow it in Settings, then reopen the app.",
+            ));
+        }
+        (true, false) => {
+            return Err(tr(
+                "Erişilebilirlik izni gerekli. Ayarlar'da izin ver, sonra tekrar Başlat'a bas.",
+                "Accessibility is required. Allow it in Settings, then press Start again.",
+            ));
+        }
+        (false, false) => {
+            return Err(tr(
+                "Ekran Kaydı ve Erişilebilirlik izni gerekli. İkisine de izin ver, uygulamayı kapatıp aç.",
+                "Screen Recording and Accessibility are required. Allow both, then reopen the app.",
+            ));
+        }
     }
     let voice_state = state.voice.clone();
     let socket = voice::connect_with(&voice_state, setup()).await?;
@@ -425,6 +457,7 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
     let (speaker, output) = mpsc::channel(96);
     let _streams = audio::streams(&voice_state, input, output)?;
     voice_state.ready.store(true, Ordering::Release);
+    log::line("connected, setup accepted");
     let mut l = Loop {
         state,
         socket,
@@ -459,8 +492,17 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
             Some(decision) = decisions.recv() => l.decide(decision).await?,
             result = l.socket.next() => {
                 let message = result.ok_or("Bağlantı kapandı.")?.map_err(|_| "Bağlantı kapandı.")?;
+                if let Message::Close(Some(frame)) = &message {
+                    log::line(&format!("server closed code={}", u16::from(frame.code)));
+                }
                 let Some(value) = voice::decode(message)? else { continue };
+                if let Some(seen) = log::server(&value) {
+                    log::line(&format!("server {seen}"));
+                }
                 if let Some(calls) = agent::parse_tool_call(&value) {
+                    for call in &calls {
+                        log::line(&format!("proposed {}", log::call(call)));
+                    }
                     l.queue.extend(calls);
                     l.advance().await?;
                 } else if value.get("toolCallCancellation").is_some() {

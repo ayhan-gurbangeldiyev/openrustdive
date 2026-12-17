@@ -5,6 +5,7 @@ pub const GAME: isize = 95;
 pub const BEGIN: isize = 92;
 pub const CHECK_LIVE: isize = 94;
 pub const END: isize = 93;
+pub const AGENT: isize = 99;
 const STATUS: isize = 302;
 const LEVEL: isize = 303;
 #[derive(Default)]
@@ -22,6 +23,10 @@ impl Canvas<'_> {
         self.label("Gemini 4 Live", 193., 17., 220., 21., 0.3);
         self.line(24., 60., 496.);
         let live = voice.session.borrow().is_some();
+        if !live {
+            self.button("Ajan modu →", AGENT, self.frame(392., 15., 130., 32.))
+                .setBordered(false);
+        }
         self.provider_icon("Gemini Live", "mic.fill", 35., 83., 40.);
         let play = voice.play.get();
         self.label(
@@ -130,6 +135,31 @@ impl Canvas<'_> {
     }
 }
 impl Controller {
+    /// Reopen this bundle as the agent panel. Only that mode sees the screen
+    /// and proposes clicks, so it runs as its own process.
+    pub fn open_agent(&self) {
+        if self.ui().test_mode {
+            return;
+        }
+        let bundle = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.ancestors().nth(3).map(std::path::Path::to_owned))
+            .filter(|path| path.extension().is_some_and(|e| e == "app"));
+        let opened = bundle.is_some_and(|path| {
+            std::process::Command::new("/usr/bin/open")
+                .arg("-n")
+                .arg(path)
+                .args(["--args", "--agent"])
+                .status()
+                .is_ok_and(|status| status.success())
+        });
+        if opened {
+            NSApplication::sharedApplication(self.mtm()).terminate(None);
+        } else {
+            self.ui().voice.message.set(Some("Ajan modu açılamadı."));
+            self.show_page(PAGE);
+        }
+    }
     pub fn stop_voice(&self) {
         let voice = &self.ui().voice;
         if let Some(session) = voice.session.borrow_mut().as_mut() {

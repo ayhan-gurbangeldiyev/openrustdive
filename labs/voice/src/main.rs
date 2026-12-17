@@ -180,6 +180,11 @@ impl Controller {
                 self.begin_voice(voice::Mode::Check);
                 return;
             }
+            voice_ui::AGENT => {
+                self.clear_key();
+                self.open_agent();
+                return;
+            }
             voice_ui::END => return,
             _ => (),
         }

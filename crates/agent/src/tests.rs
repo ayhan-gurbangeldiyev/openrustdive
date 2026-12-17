@@ -17,6 +17,9 @@ fn tool_schema_lists_every_parser_tool() {
         names,
         ["click", "type_text", "press_key", "scroll", "open_app"]
     );
+    for declaration in tools[0]["functionDeclarations"].as_array().unwrap() {
+        assert_eq!(declaration["behavior"], "BLOCKING");
+    }
     for name in &names {
         assert_ne!(call(name, json!({})), Err(Rejection::UnknownTool));
     }
