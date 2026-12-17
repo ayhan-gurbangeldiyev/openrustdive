@@ -45,6 +45,26 @@ Please follow [CONTRIBUTING](../../CONTRIBUTING.md). Useful tests include interr
 4. **Onayla ve mikrofonu aç** is separate consent. Allow only this application. Say “Bana Türkçe bir soru sor.” Interrupt with “Dur, başka bir soru sor.” Continue without pressing anything. Choose **Oturumu durdur**, verify the system microphone indicator clears and check that the session stays stopped.
 5. Repeat with microphone permission denied and with a network disconnect. Record failures separately. Desktop permission and model access are independent.
 
+## Agent mode (voice + screen + approved actions)
+
+`--agent` opens a small floating panel instead of the preview pages. It is the first end-to-end OpenRustDive loop:
+
+1. **Speak.** One Gemini Live session streams your microphone, exactly like the voice page.
+2. **See.** About once a second the main display is captured with ScreenCaptureKit (this app's own windows are excluded), scaled to at most 1280 px and sent as a JPEG frame. Unchanged frames are skipped.
+3. **Act.** The model can call five tools declared in [`crates/agent`](../../crates/agent): `click`, `type_text`, `press_key`, `scroll` and `open_app`. Every call is validated, shown in the panel with an amber marker on the target, and runs only after you press **Onayla** (Return). **Reddet** sends a rejection back to the model. Proposals expire after 30 seconds.
+4. **Stop.** Esc anywhere, the Stop button or closing the panel ends the session, discards pending proposals and closes the stream.
+
+*Auto-approve* skips the confirmation for ordinary actions in the current session. Quitting apps (⌘Q), ⌘Delete, opening Terminal or System Settings and multi-line typing still ask every time.
+
+```sh
+bash bundle.sh            # prints the app path
+open -n "$APP" --args --agent
+```
+
+First run: save a Gemini key on the normal Gemini page (`open -n "$APP"`), then start agent mode. macOS asks for Microphone and Screen Recording, and the panel opens the Accessibility settings if input control is not allowed yet. An ad-hoc signed bundle gets a new identity on every rebuild, so macOS may ask again after each `bundle.sh`.
+
+Try: “Safari'yi aç ve arama kutusuna Rust yaz.” Screen content is sent to Google while the session runs, so close anything private first.
+
 ## Data and trust boundaries
 
 The secure field writes to a dedicated non-synchronizing Keychain item. Only an explicit connection test or conversation requests its contents. A sensitive header goes to a fixed Google TLS endpoint without redirects. Rust clears designated key buffers on drop. Framework, clipboard and transport copies can remain. Never distribute a shared key. The preview does not sign into a Google account, import subscription sessions or manage billing.
