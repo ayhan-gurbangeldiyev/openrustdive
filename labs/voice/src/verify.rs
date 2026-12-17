@@ -147,6 +147,7 @@ impl Controller {
                                 .is_empty()
                         );
                         assert!(v.viewWithTag(vault::SAVE).is_some());
+                        assert!(v.viewWithTag(voice_ui::AGENT).is_some());
                         assert!(v.viewWithTag(voice_ui::PAGE).is_none());
                         let previous = u.vault.state.replace(vault::Status::Present);
                         let saved = self.page_view(page);
