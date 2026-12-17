@@ -92,13 +92,16 @@ impl Session {
                         .enable_all()
                         .build()
                         .map_err(|_| "Oturum başlatılamadı.")?;
-                    runtime.block_on(async {
+                    let result = runtime.block_on(async {
                         tokio::select! {biased;
                             _ = cancelled => Ok(()),
                             _ = tokio::time::sleep(LIMIT) => Err("15 dakika doldu. Oturum kapandı."),
                             value = run(&state, rx) => value,
                         }
-                    })
+                    });
+                    // However the session ended, an action still running must stop too.
+                    state.voice.stop.store(true, Ordering::Release);
+                    result
                 })
             })
             .map_err(|_| "Oturum başlatılamadı.")?;
@@ -170,21 +173,38 @@ struct Loop<'a> {
     mic: mpsc::Receiver<audio::Samples>,
 }
 
-impl Loop<'_> {
-    /// Wait for `work` while discarding microphone frames, so the bounded
-    /// capture queue never overflows during an action or a screenshot.
-    async fn draining<T>(&mut self, work: impl std::future::Future<Output = T>) -> T {
-        tokio::pin!(work);
-        loop {
-            tokio::select! {
-                out = &mut work => return out,
-                Some(_) = self.mic.recv() => {}
-            }
+async fn send_audio<S>(sink: &mut S, pcm: audio::Samples) -> Result<()>
+where
+    S: futures_util::Sink<Message> + Unpin,
+{
+    tokio::time::timeout(Duration::from_millis(300), sink.send(voice::packet(pcm)))
+        .await
+        .map_err(|_| "Ses gönderimi zaman aşımına uğradı.")?
+        .map_err(|_| "Bağlantı kapandı.")
+}
+
+/// Wait for `work` while microphone audio keeps flowing to the model, so
+/// screenshots and actions neither cut speech nor overflow the capture queue.
+async fn relaying<S, T>(
+    mic: &mut mpsc::Receiver<audio::Samples>,
+    sink: &mut S,
+    work: impl Future<Output = T>,
+) -> Result<T>
+where
+    S: futures_util::Sink<Message> + Unpin,
+{
+    tokio::pin!(work);
+    loop {
+        tokio::select! {
+            out = &mut work => return Ok(out),
+            Some(pcm) = mic.recv() => send_audio(sink, pcm).await?,
         }
     }
+}
 
+impl Loop<'_> {
     async fn frame(&mut self, force: bool) -> Result<()> {
-        let frame = match self.draining(screen::capture()).await {
+        let frame = match relaying(&mut self.mic, &mut self.socket, screen::capture()).await? {
             Ok(frame) => frame,
             Err(msg) => {
                 self.state.set_status(msg);
@@ -234,15 +254,17 @@ impl Loop<'_> {
         self.state.executing.store(true, Ordering::Release);
         self.state.set_status(tr("Uygulanıyor…", "Acting…"));
         let screen = self.screen;
-        let result = self
-            .draining(async move {
-                let result = tokio::task::spawn_blocking(move || input::execute(&action, screen))
-                    .await
-                    .unwrap_or_else(|_| Err("executor panicked".into()));
-                tokio::time::sleep(SETTLE).await;
-                result
+        let voice_state = self.state.voice.clone();
+        let work = async move {
+            let result = tokio::task::spawn_blocking(move || {
+                input::execute(&action, screen, &voice_state.stop)
             })
-            .await;
+            .await
+            .unwrap_or_else(|_| Err("executor panicked".into()));
+            tokio::time::sleep(SETTLE).await;
+            result
+        };
+        let result = relaying(&mut self.mic, &mut self.socket, work).await?;
         self.state.executing.store(false, Ordering::Release);
         self.state.typing_escape.store(false, Ordering::Release);
         if self.state.voice.stop.load(Ordering::Acquire) {
@@ -398,7 +420,7 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
     }
     let voice_state = state.voice.clone();
     let socket = voice::connect_with(&voice_state, setup()).await?;
-    // 64 frames is 1.28 s of audio; `Loop::draining` keeps it from filling.
+    // 64 frames is 1.28 s of audio; `relaying` keeps it from filling.
     let (input, mic) = mpsc::channel(64);
     let (speaker, output) = mpsc::channel(96);
     let _streams = audio::streams(&voice_state, input, output)?;
@@ -432,11 +454,7 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
             }
             data = l.mic.recv() => {
                 if voice_state.stop.load(Ordering::Acquire) { return Ok(()) }
-                let packet = voice::packet(data.ok_or("Mikrofon kapandı.")?);
-                tokio::time::timeout(Duration::from_millis(300), l.socket.send(packet))
-                    .await
-                    .map_err(|_| "Ses gönderimi zaman aşımına uğradı.")?
-                    .map_err(|_| "Bağlantı kapandı.")?;
+                send_audio(&mut l.socket, data.ok_or("Mikrofon kapandı.")?).await?;
             }
             Some(decision) = decisions.recv() => l.decide(decision).await?,
             result = l.socket.next() => {
@@ -454,5 +472,47 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn speech_is_sent_during_screenshots_and_actions() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let (tx, mut mic) = mpsc::channel(4);
+            let (sent, mut received) = mpsc::unbounded_channel();
+            let mut sink = Box::pin(futures_util::sink::unfold(
+                sent,
+                |sent, message: Message| async move {
+                    sent.send(message).map_err(|_| ())?;
+                    Ok::<_, ()>(sent)
+                },
+            ));
+            // Far more frames than the queue holds must all reach the sink in order.
+            let work = async move {
+                for n in 0..40 {
+                    tx.send([n; audio::FRAME]).await.unwrap();
+                }
+                while tx.capacity() < 4 {
+                    tokio::task::yield_now().await;
+                }
+                7
+            };
+            assert_eq!(relaying(&mut mic, &mut sink, work).await, Ok(7));
+            for n in 0..40 {
+                assert_eq!(
+                    received.try_recv().unwrap(),
+                    voice::packet([n; audio::FRAME])
+                );
+            }
+            assert!(received.try_recv().is_err());
+        });
     }
 }
