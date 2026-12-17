@@ -42,6 +42,8 @@ pub struct Shared {
     pub generation: AtomicU64,
     pub auto: AtomicBool,
     pub executing: AtomicBool,
+    /// True only while the agent itself is pressing Escape.
+    pub typing_escape: AtomicBool,
     pub status: Mutex<String>,
     pub pending: Mutex<Option<Pending>>,
     /// Global screen point of the pending click or scroll, for the preview marker.
@@ -165,11 +167,24 @@ struct Loop<'a> {
     queue: VecDeque<Call>,
     screen: Option<Screen>,
     last_frame: u64,
+    mic: mpsc::Receiver<audio::Samples>,
 }
 
 impl Loop<'_> {
+    /// Wait for `work` while discarding microphone frames, so the bounded
+    /// capture queue never overflows during an action or a screenshot.
+    async fn draining<T>(&mut self, work: impl std::future::Future<Output = T>) -> T {
+        tokio::pin!(work);
+        loop {
+            tokio::select! {
+                out = &mut work => return out,
+                Some(_) = self.mic.recv() => {}
+            }
+        }
+    }
+
     async fn frame(&mut self, force: bool) -> Result<()> {
-        let frame = match screen::capture().await {
+        let frame = match self.draining(screen::capture()).await {
             Ok(frame) => frame,
             Err(msg) => {
                 self.state.set_status(msg);
@@ -212,14 +227,27 @@ impl Loop<'_> {
         let Ok(action) = call.action.clone() else {
             return self.respond(&call, Outcome::Rejected("invalid")).await;
         };
+        let own_escape = matches!(action, agent::Action::PressKey(agent::Key::Escape, _));
+        self.state
+            .typing_escape
+            .store(own_escape, Ordering::Release);
         self.state.executing.store(true, Ordering::Release);
         self.state.set_status(tr("Uygulanıyor…", "Acting…"));
         let screen = self.screen;
-        let result = tokio::task::spawn_blocking(move || input::execute(&action, screen))
-            .await
-            .unwrap_or_else(|_| Err("executor panicked".into()));
-        tokio::time::sleep(SETTLE).await;
+        let result = self
+            .draining(async move {
+                let result = tokio::task::spawn_blocking(move || input::execute(&action, screen))
+                    .await
+                    .unwrap_or_else(|_| Err("executor panicked".into()));
+                tokio::time::sleep(SETTLE).await;
+                result
+            })
+            .await;
         self.state.executing.store(false, Ordering::Release);
+        self.state.typing_escape.store(false, Ordering::Release);
+        if self.state.voice.stop.load(Ordering::Acquire) {
+            return Err("Durduruldu.");
+        }
         // Show the model the result before telling it the action finished.
         self.frame(true).await?;
         let outcome = match result {
@@ -370,7 +398,8 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
     }
     let voice_state = state.voice.clone();
     let socket = voice::connect_with(&voice_state, setup()).await?;
-    let (input, mut mic) = mpsc::channel(16);
+    // 64 frames is 1.28 s of audio; `Loop::draining` keeps it from filling.
+    let (input, mic) = mpsc::channel(64);
     let (speaker, output) = mpsc::channel(96);
     let _streams = audio::streams(&voice_state, input, output)?;
     voice_state.ready.store(true, Ordering::Release);
@@ -380,6 +409,7 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
         queue: VecDeque::new(),
         screen: None,
         last_frame: 0,
+        mic,
     };
     l.frame(true).await?;
     state.set_status(tr("Dinliyor", "Listening"));
@@ -400,7 +430,7 @@ async fn run(state: &Arc<Shared>, mut decisions: mpsc::UnboundedReceiver<Decisio
                     l.frame(false).await?;
                 }
             }
-            data = mic.recv() => {
+            data = l.mic.recv() => {
                 if voice_state.stop.load(Ordering::Acquire) { return Ok(()) }
                 let packet = voice::packet(data.ok_or("Mikrofon kapandı.")?);
                 tokio::time::timeout(Duration::from_millis(300), l.socket.send(packet))
