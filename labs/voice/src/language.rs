@@ -76,6 +76,8 @@ const STRINGS: &[(&str, &str)] = &[
     ("Remove…", "Kaydı sil…"),
     ("Waiting…", "Bekleniyor…"),
     ("Voice chat →", "Türkçe sohbet →"),
+    ("Agent mode →", "Ajan modu →"),
+    ("Could not open agent mode.", "Ajan modu açılamadı."),
     ("Waiting for Keychain…", "Anahtar Zinciri bekleniyor…"),
     (
         "✓ Key saved. You can now test your connection.",

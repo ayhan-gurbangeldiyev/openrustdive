@@ -1,6 +1,12 @@
 //! Synthesized mouse and keyboard input through Quartz events.
 //! Requires the Accessibility permission. Called only after a fresh approval
 //! (or auto-approve for non-sensitive actions) from the agent session thread.
+use core_foundation::{
+    base::TCFType,
+    boolean::CFBoolean,
+    dictionary::{CFDictionary, CFDictionaryRef},
+    string::{CFString, CFStringRef},
+};
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation,
     CGEventType, CGMouseButton, CGScrollEventUnit,
@@ -17,7 +23,8 @@ const STOPPED: &str = "stopped by the user";
 
 #[link(name = "ApplicationServices", kind = "framework")]
 unsafe extern "C" {
-    fn AXIsProcessTrusted() -> bool;
+    fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> bool;
+    static kAXTrustedCheckOptionPrompt: CFStringRef;
 }
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
@@ -25,10 +32,16 @@ unsafe extern "C" {
     fn CGRequestScreenCaptureAccess() -> bool;
 }
 
-/// Whether this process may synthesize input.
-pub fn accessibility_granted() -> bool {
-    // SAFETY: Side-effect-free query with no arguments.
-    unsafe { AXIsProcessTrusted() }
+/// Whether this process may synthesize input. With `prompt`, macOS also lists
+/// the app under Accessibility and offers to open Settings when it may not.
+pub fn accessibility_granted(prompt: bool) -> bool {
+    // SAFETY: The option key is an immutable framework string. The dictionary
+    // holds a string key and a boolean value and outlives the call.
+    unsafe {
+        let key = CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt);
+        let options = CFDictionary::from_CFType_pairs(&[(key, CFBoolean::from(prompt))]);
+        AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef())
+    }
 }
 
 /// Whether this process may capture the screen. Asks macOS once if `prompt`.
@@ -212,7 +225,7 @@ pub fn execute(action: &Action, screen: Option<Screen>, stop: &AtomicBool) -> Re
     if stop.load(Ordering::Acquire) {
         return Err(STOPPED.into());
     }
-    if !matches!(action, Action::OpenApp(_)) && !accessibility_granted() {
+    if !matches!(action, Action::OpenApp(_)) && !accessibility_granted(false) {
         return Err("Accessibility permission is not granted".into());
     }
     let at = |x, y| {

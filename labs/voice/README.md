@@ -47,7 +47,7 @@ Please follow [CONTRIBUTING](../../CONTRIBUTING.md). Useful tests include interr
 
 ## Agent mode (voice + screen + approved actions)
 
-`--agent` opens a small floating panel instead of the preview pages. It is the first end-to-end OpenRustDive loop:
+**Ajan modu** on the Gemini page (or the `--agent` argument) opens a small floating panel instead of the preview pages. The normal voice chat cannot see or control anything. It is the first end-to-end OpenRustDive loop:
 
 1. **Speak.** One Gemini Live session streams your microphone, exactly like the voice page.
 2. **See.** About once a second the main display is captured with ScreenCaptureKit (this app's own windows are excluded), scaled to at most 1280 px and sent as a JPEG frame. Unchanged frames are skipped.
@@ -61,9 +61,11 @@ bash bundle.sh            # prints the app path
 open -n "$APP" --args --agent
 ```
 
-First run: save a Gemini key on the normal Gemini page (`open -n "$APP"`), then start agent mode. macOS asks for Microphone and Screen Recording, and the panel opens the Accessibility settings if input control is not allowed yet. An ad-hoc signed bundle gets a new identity on every rebuild, so macOS may ask again after each `bundle.sh`.
+First run: open the app normally, save a Gemini key and choose **Ajan modu**. After **Başlat**, macOS asks for Microphone, Screen Recording and Accessibility. An ad-hoc signed bundle gets a new identity on every rebuild, so macOS may ask again after each `bundle.sh`.
 
 Try: “Safari'yi aç ve arama kutusuna Rust yaz.” Screen content is sent to Google while the session runs, so close anything private first.
+
+If nothing happens, check `~/Library/Logs/OpenRustDive/agent.log`. It records permission state, frame sizes, proposed action types with coordinates, and results. It never contains audio, images, typed text, transcripts or the key.
 
 ## Data and trust boundaries
 

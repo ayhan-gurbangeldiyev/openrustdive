@@ -64,7 +64,14 @@ impl Canvas<'_> {
         let confirm = state == Status::ConfirmDelete;
         self.provider_icon("Gemini Live", "sparkles", 33., 86., 39.);
         self.label("Gemini 4 Live", 87., 83., 310., 17., 0.28);
-        self.detail("Türkçe sesli sohbet   ·   Apple Silicon", 87., 108., 388.);
+        self.detail("Türkçe sesli sohbet   ·   Apple Silicon", 87., 108., 270.);
+        self.voice_button(
+            "Ajan modu →",
+            voice_ui::AGENT,
+            self.frame(366., 87., 144., 38.),
+            true,
+        )
+        .setEnabled(!busy);
         self.line(33., 144., 478.);
         self.provider_icon("Google AI Studio", "key.fill", 34., 163., 20.);
         self.label("Google AI Studio anahtarı", 62., 165., 245., 13., 0.24);
