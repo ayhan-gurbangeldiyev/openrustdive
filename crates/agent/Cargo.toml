@@ -1,0 +1,11 @@
+[package]
+name = "openrustdive-agent"
+version = "0.1.0-dev"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Portable tool schema, action parsing and approval policy for the OpenRustDive agent loop."
+
+[dependencies]
+serde_json = "1.0"

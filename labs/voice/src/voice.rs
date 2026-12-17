@@ -1,4 +1,4 @@
-//! One foreground voice session. No tool executor, screen or persistent logs. Game fragments are transient.
+//! One foreground voice session. Chat mode has no tools or screen; agent mode (see `agent`) adds both through `connect_with`.
 use super::{audio, meter, vault};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
@@ -89,7 +89,7 @@ impl Session {
         })
     }
 }
-fn microphone() -> Result<AVAuthorizationStatus> {
+pub(super) fn microphone() -> Result<AVAuthorizationStatus> {
     // SAFETY: The SDK's audio media type is an immutable framework constant.
     unsafe {
         Ok(AVCaptureDevice::authorizationStatusForMediaType(
@@ -97,7 +97,7 @@ fn microphone() -> Result<AVAuthorizationStatus> {
         ))
     }
 }
-async fn request_permission() -> Result<()> {
+pub(super) async fn request_permission() -> Result<()> {
     if microphone()? == AVAuthorizationStatus::NotDetermined {
         let (tx, mut rx) = mpsc::channel(1);
         let callback = block2::RcBlock::new(move |ok: objc2::runtime::Bool| {
@@ -216,6 +216,15 @@ pub(super) async fn connect(
 ) -> Result<
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
 > {
+    connect_with(state, setup(mode)).await
+}
+/// Open one Live session with a caller-built setup message.
+pub(super) async fn connect_with(
+    state: &Shared,
+    setup: Value,
+) -> Result<
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
+> {
     let mut request = ENDPOINT.into_client_request().map_err(|_| INVALID)?;
     {
         let key = vault::read_voice_key()?;
@@ -252,7 +261,7 @@ pub(super) async fn connect(
                     _ => "Güvenli bağlantı kurulamadı. Ağı kontrol et.",
                 })?;
         socket
-            .send(Message::text(setup(mode).to_string()))
+            .send(Message::text(setup.to_string()))
             .await
             .map_err(|_| DISCONNECTED)?;
         loop {
