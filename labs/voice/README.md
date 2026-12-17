@@ -51,7 +51,7 @@ Please follow [CONTRIBUTING](../../CONTRIBUTING.md). Useful tests include interr
 
 1. **Speak.** One Gemini Live session streams your microphone, exactly like the voice page.
 2. **See.** About once a second the main display is captured with ScreenCaptureKit (this app's own windows are excluded), scaled to at most 1280 px and sent as a JPEG frame. Unchanged frames are skipped.
-3. **Act.** The model can call five tools declared in [`crates/agent`](../../crates/agent): `click`, `type_text`, `press_key`, `scroll` and `open_app`. Every call is validated, shown in the panel with an amber marker on the target, and runs only after you press **Onayla** (Return). **Reddet** sends a rejection back to the model. Proposals expire after 30 seconds.
+3. **Act.** The model can call five tools declared in [`crates/agent`](../../crates/agent): `click`, `type_text`, `press_key`, `scroll` and `open_app`. Every call is validated, shown in the panel with an amber marker on the target, and runs only after you press **Onayla**. **Reddet** sends a rejection back to the model. Proposals expire after 30 seconds.
 4. **Stop.** Esc anywhere, the Stop button or closing the panel ends the session, discards pending proposals and closes the stream.
 
 *Auto-approve* skips the confirmation for ordinary actions in the current session. Quitting apps (⌘Q), ⌘Delete, opening Terminal or System Settings and multi-line typing still ask every time.

@@ -135,13 +135,13 @@ impl AgentController {
     fn refresh(&self) {
         let ui = self.ui();
         if ESCAPE_PRESSED.swap(false, Ordering::AcqRel) {
-            let executing = ui
+            let own = ui
                 .session
                 .borrow()
                 .as_ref()
-                .is_some_and(|s| s.shared.executing.load(Ordering::Acquire));
-            // Our own synthesized Escape must not stop the session.
-            if !executing {
+                .is_some_and(|s| s.shared.typing_escape.load(Ordering::Acquire));
+            // Only the agent's own synthesized Escape is ignored.
+            if !own {
                 self.stop();
             }
         }
@@ -291,7 +291,9 @@ fn monitors() -> Vec<Retained<AnyObject>> {
 /// Run the agent panel as the whole application.
 pub fn run(m: MainThreadMarker) {
     let app = NSApplication::sharedApplication(m);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    // An accessory app with a non-activating panel never takes keyboard focus
+    // from the app the agent is operating, even when its buttons are clicked.
+    app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     // SAFETY: NSObject initializer; owned until the event loop exits.
     let c: Retained<AgentController> = unsafe {
         msg_send![
@@ -302,7 +304,10 @@ pub fn run(m: MainThreadMarker) {
     let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
         NSPanel::alloc(m),
         rect(0., 0., W, H),
-        NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::UtilityWindow,
+        NSWindowStyleMask::Titled
+            | NSWindowStyleMask::Closable
+            | NSWindowStyleMask::UtilityWindow
+            | NSWindowStyleMask::NonactivatingPanel,
         NSBackingStoreType::Buffered,
         false,
     );
@@ -352,11 +357,10 @@ pub fn run(m: MainThreadMarker) {
         m,
         &root,
         &c,
-        tr("Onayla ⏎", "Approve ⏎"),
+        tr("Onayla", "Approve"),
         APPROVE,
         rect(12., H - 150., 130., 32.),
     );
-    approve.setKeyEquivalent(&s("\r"));
     let reject = button(
         m,
         &root,
@@ -425,8 +429,7 @@ pub fn run(m: MainThreadMarker) {
     }
     app.finishLaunching();
     c.refresh();
-    ui.panel.makeKeyAndOrderFront(None);
-    app.activate();
+    ui.panel.orderFrontRegardless();
     app.run();
     drop(c);
 }
