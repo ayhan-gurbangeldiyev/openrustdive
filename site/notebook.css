@@ -1,0 +1,48 @@
+@font-face {
+    font-family: "Source Serif 4";
+    src: url(source-serif-4.woff2) format("woff2");
+    font-weight: 200 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Figtree";
+    src: url(figtree.woff2) format("woff2");
+    font-weight: 300 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url(jetbrains-mono.woff2) format("woff2");
+    font-weight: 100 800;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Architects Daughter";
+    src: url(architects-daughter.woff2) format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+body{font-family:"Figtree",Arial,sans-serif;letter-spacing:0}
+/* Engineering notebook: shared type and drawing style with the author site */
+:root{--sheet:#fbfcfe;--rule:#dfe7f1;--pen:#1d2733;--red:#c8281e;--pen-blue:#1f55c4;--hl:#ffe45c;--serif:"Source Serif 4",Georgia,serif;--hand:"Architects Daughter","Comic Sans MS",cursive;--mono:"JetBrains Mono",Menlo,monospace;--sans:"Figtree",Arial,sans-serif;--bg:var(--paper);--muted:var(--secondary)}
+.intro h1,.exhibit h2,.story h2,.release h2,#models h2,.policy h1,.policy h2,h1,h2{font-family:var(--serif);font-weight:400!important;letter-spacing:-.012em!important}
+.story h3,.provider h3,.paths h3{font-family:var(--serif);font-weight:500!important;letter-spacing:0!important}
+.intro p,.release p,.metrics b,.event,.brand,.capsule{letter-spacing:-.01em}
+.story,.story .lead,.exhibit p:not(.fine):not(.pens),#models p{font-family:var(--serif);letter-spacing:0}
+.editor pre{font-family:var(--mono)}
+.sheet { margin: 0; background-color: var(--sheet); border: 1px solid var(--rule); background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 22px 22px; padding: 26px 26px 0; }
+.sheet figcaption { margin: 20px -26px 0; padding: 11px 26px; background: var(--bg); border-top: 1px solid var(--rule); font: 400 .875rem/1.5 var(--sans); color: var(--muted); }
+.sheet figcaption a { color: var(--ink); }
+.sheet code { font: .84rem/1.5 var(--mono); background: none; padding: 0; overflow-wrap: anywhere; }
+.drawing { width: 100%; height: auto; overflow: visible; }
+.drawing.tall { display: none; }
+.drawing path { stroke-linecap: round; stroke-linejoin: round; }
+.drawing .ink { stroke: var(--pen); } .drawing .red { stroke: var(--red); } .drawing .blue { stroke: var(--pen-blue); }
+.drawing .hl { stroke: var(--hl); stroke-linecap: butt; } .drawing .grid { stroke: var(--rule); stroke-width: 2; } .drawing .hatch { stroke: var(--red); stroke-width: 1.1; opacity: .5; fill: none; } .drawing .limit { stroke: var(--pen); stroke-width: 1.5; stroke-dasharray: 7 7; }
+.drawing text { font-family: var(--hand); fill: var(--pen); } .drawing .t { font-size: 18px; } .drawing .s { font-size: 14.5px; } .drawing .n { font-size: 16.5px; }
+.drawing .red-t { fill: var(--red); } .drawing .blue-t { fill: var(--pen-blue); }
+.drawing .n{paint-order:stroke;stroke:var(--sheet);stroke-width:5px;stroke-linejoin:round}
+.sheet{margin-top:28px;color:var(--pen);text-align:left}.sheet figcaption{background:#fff;color:#465461}.sheet figcaption a{color:var(--pen)}
+.exhibit p.pens,#loop p.pens{display:inline-flex;flex-wrap:wrap;gap:4px 24px;margin-top:20px;padding:8px 14px;max-width:none;background:var(--sheet);color:var(--pen);font:1.12rem/1.5 var(--hand)}
+.pen-red{color:var(--red)}.pen-blue{color:var(--pen-blue)}.pen-hl{background:var(--hl);padding:0 6px}
+@media(max-width:760px){.drawing.wide{display:none}.drawing.tall{display:block;max-width:420px;margin-inline:auto}.sheet{padding:20px 14px 0}.sheet figcaption{margin-inline:-14px;padding-inline:14px}}
