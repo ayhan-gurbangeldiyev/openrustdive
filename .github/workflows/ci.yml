@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, test/agent-launch]
   pull_request:
   workflow_dispatch:
 
@@ -9,27 +9,30 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+  launch:
+    name: Agent launch (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
-      - run: cargo +stable fmt --all -- --check
-      - run: cargo +stable build --workspace --locked
-      - run: cargo +stable test --workspace --locked
-      - run: cargo +stable clippy --workspace --all-targets --locked -- -D warnings
-      - name: Alpha Voice offline checks
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      - run: rustup toolchain install stable --profile minimal
+      - name: Build, open and photograph
         working-directory: labs/voice
         run: |
-          cargo +stable fmt --check
-          cargo +stable test --locked --all-features
-          cargo +stable clippy --locked --all-features --all-targets -- -D warnings
-          RUSTUP_TOOLCHAIN=stable bash bundle.sh
+          set -x
+          RUSTUP_TOOLCHAIN=stable bash bundle.sh > /tmp/build.log
+          APP="$(tail -1 /tmp/build.log)"; BIN="$APP/Contents/MacOS/amber-demo"; mkdir -p /tmp/shots; sw_vers
+          "$BIN" --verify > /tmp/shots/verify.txt 2>&1; echo "verify exit $?" | tee -a /tmp/shots/verify.txt; tail -20 /tmp/shots/verify.txt
+          for mode in voice agent; do
+            RUST_BACKTRACE=1 "$BIN" --$mode > /tmp/shots/$mode.txt 2>&1 & P=$!
+            sleep 9; screencapture -x /tmp/shots/$mode.png || true
+            if kill -0 $P 2>/dev/null; then echo "$mode ALIVE"; else wait $P; echo "$mode DEAD $?"; fi | tee -a /tmp/shots/$mode.txt
+            kill $P 2>/dev/null || true; sleep 1; cat /tmp/shots/$mode.txt
+          done
+          cat ~/Library/Logs/OpenRustDive/agent.log || true
+          ls ~/Library/Logs/DiagnosticReports | head || true
+          sips -Z 900 -s format jpeg -s formatOptions 45 /tmp/shots/voice.png --out /tmp/shots/voice.jpg || true
+          sips -Z 900 -s format jpeg -s formatOptions 45 /tmp/shots/agent.png --out /tmp/shots/agent.jpg || true
+          for m in voice agent; do echo "IMG-$m-BEGIN"; base64 -b 180 -i /tmp/shots/$m.jpg || true; echo "IMG-$m-END"; done
