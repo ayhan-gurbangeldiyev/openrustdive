@@ -35,8 +35,10 @@ Keep the roadmap aligned with [the project roadmap](ROADMAP.md). Add verified re
 
 Pages uploads only `site/` after a relevant push to main. Before a future repository transfer, update the canonical URL, Open Graph URLs, sitemap, robots file and validation URL, then recheck Pages settings.
 
-The launch page and privacy policy use [DM Sans](https://github.com/googlefonts/dm-fonts) Latin Variable
-([SIL OFL 1.1](../site/dm-sans-license.txt)). The earlier film retains Manrope.
+The launch page and privacy policy use Source Serif 4 ([OFL](../site/source-serif-4-license.txt)),
+Figtree ([OFL](../site/figtree-license.txt)) and JetBrains Mono ([OFL](../site/jetbrains-mono-license.txt)).
+The hand-drawn diagram uses Architects Daughter ([OFL](../site/architects-daughter-license.txt)) and was
+generated with [Rough.js](https://github.com/rough-stuff/rough) ([MIT](../site/roughjs-license.txt)). The earlier film retains Manrope.
 Gemini, OpenAI, Grok and OpenCode symbols are distributed as static SVGs from
 [Lobe Icons](https://github.com/lobehub/lobe-icons), @lobehub/icons-static-svg 1.107.0
 ([MIT](../site/lobe-icons-license.txt)). Trademarks belong to their respective
