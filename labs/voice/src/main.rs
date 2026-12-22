@@ -11,6 +11,7 @@ use objc2_foundation::{
 };
 use std::cell::{Cell, OnceCell, RefCell};
 use std::time::Instant;
+mod agent;
 mod amber;
 mod audio;
 mod connections;
@@ -177,6 +178,11 @@ impl Controller {
             }
             voice_ui::CHECK_LIVE => {
                 self.begin_voice(voice::Mode::Check);
+                return;
+            }
+            voice_ui::AGENT => {
+                self.clear_key();
+                self.open_agent();
                 return;
             }
             voice_ui::END => return,
@@ -558,6 +564,11 @@ impl Controller {
 fn main() {
     let start = Instant::now();
     let m = MainThreadMarker::new().expect("AppKit on main thread");
+    if std::env::args().any(|a| a == "--agent") {
+        language::load();
+        autoreleasepool(|_| agent::panel::run(m));
+        return;
+    }
     let app = autoreleasepool(|_| NSApplication::sharedApplication(m));
     let has = |flag: &str| std::env::args().any(|a| a == flag);
     let check = has("--verify") || has("--export");
