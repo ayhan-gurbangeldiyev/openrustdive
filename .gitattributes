@@ -1,0 +1,5 @@
+# Language statistics: count the Rust product code, not the project website,
+# demo film or helper scripts. Affects only GitHub's language bar and search.
+site/**    linguist-documentation
+motion/**  linguist-documentation
+scripts/** linguist-detectable=false
